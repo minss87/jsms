@@ -148,6 +148,51 @@
   }
   .key .main { font-size: 24px; font-weight: 700; line-height: 1; }
   .key .main.word { font-size: 16px; }
+  .key .main.mid { font-size: 20px; }
+  .side.left[data-count="5"] .key, .side.left[data-count="6"] .key { width: 72px; height: 72px; }
+  .side.left[data-count="5"] .thumb, .side.left[data-count="6"] .thumb { width: 52px; height: 52px; border-radius: 14px; }
+  .side.left[data-count="7"], .side.left[data-count="8"] { gap: 10px; translate: 0 -52%; }
+  .side.left[data-count="7"] .key, .side.left[data-count="8"] .key { width: 62px; height: 62px; gap: 3px; }
+  .side.left[data-count="7"] .key .main, .side.left[data-count="8"] .key .main { font-size: 18px; }
+  .side.left[data-count="7"] .key .main.word, .side.left[data-count="8"] .key .main.word { font-size: 14px; }
+  .side.left[data-count="7"] .thumb, .side.left[data-count="8"] .thumb { width: 46px; height: 46px; border-radius: 12px; }
+  .add {
+    appearance: none; cursor: pointer;
+    width: 44px; height: 44px; border-radius: 50%;
+    border: 1.5px dashed rgba(27,31,35,0.35); background: rgba(255,255,255,0.35);
+    font-size: 22px; line-height: 1; color: var(--ink-2);
+  }
+  .add:hover { background: var(--glass); color: var(--ink); }
+
+  /* ---------- 코드 고르기 ---------- */
+  .picker {
+    position: fixed; left: calc(6% + 120px); top: 50%; translate: 0 -50%; z-index: 6;
+    width: 360px; max-height: 80vh; overflow: auto;
+    padding: 18px 20px 20px; border-radius: 24px;
+    background: rgba(255,255,255,0.88); border: 1px solid #fff;
+    backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
+    box-shadow: 0 24px 60px rgba(30,40,50,0.18);
+  }
+  .picker[hidden] { display: none; }
+  .picker-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+  .picker-head strong { font-size: 16px; }
+  .picker-head span { font-size: 13px; color: var(--ink-2); flex: 1; }
+  .picker-head button {
+    appearance: none; cursor: pointer; border: 0; background: transparent;
+    width: 40px; height: 40px; border-radius: 50%; font-size: 22px; color: var(--ink-2);
+  }
+  .picker-head button:hover { background: rgba(27,31,35,0.06); }
+  .picker h3 { margin: 14px 0 8px; font-size: 12px; font-weight: 500; color: var(--ink-2); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    appearance: none; cursor: pointer;
+    min-width: 52px; min-height: 40px; padding: 6px 12px; border-radius: 12px;
+    border: 1px solid rgba(27,31,35,0.14); background: #fff;
+    font-size: 15px; font-weight: 700; color: var(--ink);
+  }
+  .chip:hover { border-color: var(--ink); }
+  .chip[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .chip:disabled { background: rgba(27,31,35,0.06); color: var(--ink-2); border-color: transparent; cursor: default; }
   .key .sub { height: 14px; display: flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 500; }
   .key .dot { width: 4px; height: 4px; border-radius: 50%; background: currentColor; opacity: .6; }
   .key .fist { width: 9px; height: 9px; border-radius: 50%; background: currentColor; opacity: .6; }
@@ -188,7 +233,8 @@
   /* ---------- 하단 ---------- */
   .bottom {
     position: fixed; left: 50%; bottom: 36px; translate: -50% 0;
-    display: flex; align-items: center; gap: 12px;
+    display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px;
+    width: max-content; max-width: calc(100vw - 32px);
   }
   .seg {
     display: flex; gap: 4px; padding: 5px; border-radius: 999px;
@@ -209,6 +255,7 @@
     font-size: 15px; font-weight: 700;
     box-shadow: 0 8px 24px rgba(30,40,50,0.08);
   }
+  .seg.inst button { padding: 10px 14px; font-size: 14px; }
   .bpm {
     display: flex; align-items: center; gap: 2px; padding: 5px; border-radius: 999px;
     background: var(--glass); border: 1px solid var(--glass-line);
@@ -305,6 +352,16 @@
       <output id="bpmOut">90<small>BPM</small></output>
       <button type="button" id="bpmUp" aria-label="빠르게">+</button>
     </div>
+    <div class="seg inst play-only" id="instGroup" role="group" aria-label="악기"></div>
+  </div>
+
+  <div class="picker" id="picker" role="dialog" aria-labelledby="pickerTitle" hidden>
+    <div class="picker-head">
+      <strong id="pickerTitle">코드 고르기</strong>
+      <span id="pickerCount"></span>
+      <button type="button" id="pickerClose" aria-label="닫기">×</button>
+    </div>
+    <div id="pickerBody"></div>
   </div>
 
   <div class="lock" id="lock" role="alertdialog" aria-modal="true" aria-labelledby="lockTitle">
@@ -322,12 +379,46 @@
   //  설정: 코드·패턴·빠르기는 여기서 바꿀 수 있습니다.
   // =====================================================
   // 기타 줄 번호: 0=6번줄(낮은 미) … 5=1번줄(높은 미). null = 치지 않는 줄
-  const CHORDS = [
-    { key: 'C',  label: 'C',  fingers: 1, notes: [null, 48, 52, 55, 60, 64] },
-    { key: 'G',  label: 'G',  fingers: 2, notes: [43, 47, 50, 55, 59, 67] },
-    { key: 'Am', label: 'Am', fingers: 3, notes: [null, 45, 52, 57, 60, 64] },
-    { key: 'F',  label: 'F',  fingers: 4, notes: [41, 48, 53, 57, 60, 65] },
-  ];
+  // 쓸 수 있는 코드 전체. 숫자는 각 줄의 음 높이(MIDI), null = 치지 않는 줄
+  // (6번줄 낮은 미 → 1번줄 높은 미 순서, 기타 기본 운지 그대로)
+  const CHORD_LIB = {
+    // 메이저
+    C:  { group: '메이저', notes: [null, 48, 52, 55, 60, 64] },
+    D:  { group: '메이저', notes: [null, null, 50, 57, 62, 66] },
+    E:  { group: '메이저', notes: [40, 47, 52, 56, 59, 64] },
+    F:  { group: '메이저', notes: [41, 48, 53, 57, 60, 65] },
+    G:  { group: '메이저', notes: [43, 47, 50, 55, 59, 67] },
+    A:  { group: '메이저', notes: [null, 45, 52, 57, 61, 64] },
+    'B♭': { group: '메이저', notes: [null, 46, 53, 58, 62, 65] },
+    // 마이너
+    Am: { group: '마이너', notes: [null, 45, 52, 57, 60, 64] },
+    Dm: { group: '마이너', notes: [null, null, 50, 57, 62, 65] },
+    Em: { group: '마이너', notes: [40, 47, 52, 55, 59, 64] },
+    Bm: { group: '마이너', notes: [null, 47, 54, 59, 62, 66] },
+    // 세븐
+    C7: { group: '세븐 (7)', notes: [null, 48, 52, 58, 60, 64] },
+    D7: { group: '세븐 (7)', notes: [null, null, 50, 57, 60, 66] },
+    E7: { group: '세븐 (7)', notes: [40, 47, 50, 56, 59, 64] },
+    G7: { group: '세븐 (7)', notes: [43, 47, 50, 55, 59, 65] },
+    A7: { group: '세븐 (7)', notes: [null, 45, 52, 55, 61, 64] },
+    B7: { group: '세븐 (7)', notes: [null, 47, 51, 57, 59, 66] },
+    // 메이저7 · 마이너7
+    Cmaj7: { group: '메이저7 · 마이너7', notes: [null, 48, 52, 55, 59, 64] },
+    Fmaj7: { group: '메이저7 · 마이너7', notes: [null, null, 53, 57, 60, 64] },
+    Am7:   { group: '메이저7 · 마이너7', notes: [null, 45, 52, 55, 60, 64] },
+    Dm7:   { group: '메이저7 · 마이너7', notes: [null, null, 50, 57, 60, 65] },
+    Em7:   { group: '메이저7 · 마이너7', notes: [40, 47, 52, 55, 62, 64] },
+    // 서스
+    Dsus4: { group: '서스 (sus4)', notes: [null, null, 50, 57, 62, 67] },
+    Asus4: { group: '서스 (sus4)', notes: [null, 45, 52, 57, 62, 64] },
+  };
+  // 처음에 깔려 있는 코드. 모두 뺄 수 있고, 목록에서 다른 코드를 골라 넣을 수 있음
+  const START_CHORDS = ['C', 'G', 'Am', 'F'];
+  // 처음 코드의 추천 손 모양(손가락 개수). 나머지 코드는 학생이 모양을 정함
+  const SUGGESTED_FINGERS = { C: 1, G: 2, Am: 3, F: 4 };
+  const MIN_CHORDS = 1, MAX_CHORDS = 8;
+  const chordItem = key => ({ key, label: key, fingers: SUGGESTED_FINGERS[key] ?? null, notes: CHORD_LIB[key].notes });
+  const CHORDS = START_CHORDS.map(chordItem);
   // 한 마디 = 8칸(8분음표). D = 다운(↓), U = 업(↑), 0 = 쉼
   const STROKES = [
     { key: 'ONE',     label: '길게',   fingers: 1, steps: ['D',0,0,0,0,0,0,0] },
@@ -373,9 +464,10 @@
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'key';
     const hand = modelName === 'chord' ? '왼손 ' : '오른손 ';
-    const shape = item.fingers ? '손가락 ' + item.fingers + '개' : '주먹';
+    const shape = item.fingers ? '손가락 ' + item.fingers + '개' : item.fingers === 0 ? '주먹' : '자유 모양';
     b.setAttribute('aria-label', hand + shape + ', ' + item.label);
-    b.innerHTML = '<span class="main' + (modelName === 'stroke' ? ' word' : '') + '">' + item.label + '</span>'
+    const size = modelName === 'stroke' || item.label.length > 3 ? ' word' : item.label.length > 2 ? ' mid' : '';
+    b.innerHTML = '<span class="main' + size + '">' + item.label + '</span>'
       + '<span class="sub"></span><span class="clear" aria-hidden="true" title="이 클래스 사진 지우기">×</span>'
       + '<img class="thumb" alt="' + item.label + ' 손 모양" hidden>';
     return b;
@@ -386,17 +478,29 @@
     b.innerHTML = '손 없음 <span class="count">0</span><span class="clear" aria-hidden="true" title="이 클래스 사진 지우기">×</span>';
     return b;
   }
-  Object.entries(MODELS).forEach(([name, m]) => {
+  function buildSide(name) {
+    const m = MODELS[name];
     const wrap = $(m.side === 'left' ? 'leftSide' : 'rightSide');
+    wrap.innerHTML = ''; els[name] = {};
     m.items.forEach(it => {
       const b = makeKey(name, it);
       wrap.appendChild(b); els[name][it.key] = b;
       bindButton(b, name, it.key);
     });
+    if (name === 'chord') {
+      wrap.dataset.count = m.items.length;
+      const add = document.createElement('button');
+      add.type = 'button'; add.className = 'add train-only'; add.id = 'addChordBtn';
+      add.setAttribute('aria-label', '코드 고르기'); add.setAttribute('aria-haspopup', 'dialog');
+      add.textContent = '+';
+      add.addEventListener('click', openPicker);
+      wrap.appendChild(add);
+    }
     const n = makeNone();
     wrap.appendChild(n); els[name][NONE] = n;
     bindButton(n, name, NONE);
-  });
+  }
+  buildSide('chord'); buildSide('stroke');
 
   function render() {
     Object.entries(MODELS).forEach(([name, m]) => {
@@ -405,7 +509,7 @@
         const sub = b.querySelector('.sub');
         const count = m.samples[it.key].length;
         if (mode === 'train') sub.textContent = count;
-        else sub.innerHTML = it.fingers ? '<span class="dot"></span>'.repeat(it.fingers) : '<span class="fist"></span>';
+        else sub.innerHTML = it.fingers ? '<span class="dot"></span>'.repeat(it.fingers) : it.fingers === 0 ? '<span class="fist"></span>' : '';
         const isNow = name === 'chord' ? chord === it.key : pattern === it.key;
         b.classList.toggle('has', count > 0);
         const img = b.querySelector('.thumb');
@@ -587,6 +691,67 @@
   }
 
   // =====================================================
+  //  코드 추가 / 빼기
+  // =====================================================
+  function setChordList(list) {
+    const m = MODELS.chord;
+    let keys = list.filter((k, i, a) => CHORD_LIB[k] && a.indexOf(k) === i).slice(0, MAX_CHORDS);
+    if (!keys.length) keys = START_CHORDS.slice();
+    m.items = keys.map(chordItem);
+    const s = {};
+    m.items.forEach(it => s[it.key] = m.samples[it.key] || []);
+    s[NONE] = m.samples[NONE] || [];
+    m.samples = s;
+    Object.keys(thumbs.chord).forEach(k => { if (!s[k]) delete thumbs.chord[k]; });
+    if (!s[chord]) chord = m.items[0].key;
+    warmChords();
+    buildSide('chord'); render(); renderPicker();
+  }
+  const activeChords = () => MODELS.chord.items.map(c => c.key);
+
+  function toggleChord(key) {
+    const m = MODELS.chord, list = activeChords();
+    if (list.includes(key)) {
+      if (list.length <= MIN_CHORDS) { toast('코드는 ' + MIN_CHORDS + '개 이상 있어야 해요'); return; }
+      if (m.samples[key].length && !confirm(key + ' 코드와 찍은 사진을 지울까요?')) return;
+      setChordList(list.filter(k => k !== key));
+    } else {
+      if (list.length >= MAX_CHORDS) { toast('코드는 ' + MAX_CHORDS + '개까지 쓸 수 있어요'); return; }
+      setChordList(list.concat(key));
+    }
+  }
+
+  function renderPicker() {
+    const body = $('pickerBody');
+    const active = MODELS.chord.items.map(c => c.key);
+    $('pickerCount').textContent = active.length + ' / ' + MAX_CHORDS;
+    const groups = {};
+    Object.entries(CHORD_LIB).forEach(([k, v]) => (groups[v.group] = groups[v.group] || []).push(k));
+    body.innerHTML = Object.entries(groups).map(([g, keys]) =>
+      '<h3>' + g + '</h3><div class="chips">' + keys.map(k => {
+        const on = active.includes(k);
+        return '<button type="button" class="chip" data-chord="' + k + '" aria-pressed="' + on + '">' + k + '</button>';
+      }).join('') + '</div>').join('');
+    body.querySelectorAll('.chip').forEach(b => b.addEventListener('click', () => toggleChord(b.dataset.chord)));
+  }
+  function openPicker() {
+    renderPicker();
+    $('picker').hidden = false;
+    const first = $('pickerBody').querySelector('.chip');
+    if (first) first.focus();
+  }
+  function closePicker() {
+    if ($('picker').hidden) return;
+    $('picker').hidden = true;
+    const add = $('addChordBtn'); if (add) add.focus();
+  }
+  $('pickerClose').addEventListener('click', closePicker);
+  $('picker').addEventListener('keydown', e => { if (e.key === 'Escape') closePicker(); });
+  document.addEventListener('pointerdown', e => {
+    if (!$('picker').hidden && !e.target.closest('#picker') && !e.target.closest('#addChordBtn')) closePicker();
+  });
+
+  // =====================================================
   //  모드
   // =====================================================
   function setMode(m) {
@@ -595,6 +760,7 @@
       if (isStale() && !fit()) return;
     }
     stopCapture();
+    closePicker();
     mode = m;
     document.body.classList.toggle('train', m === 'train');
     document.body.classList.toggle('play', m === 'play');
@@ -603,7 +769,7 @@
     Object.values(MODELS).forEach(x => { x.candidate = null; x.streak = 0; });
     clearInterval(predictTimer);
     if (m === 'play') {
-      chord = 'C'; pattern = null;
+      chord = MODELS.chord.items[0].key; pattern = null;
       predictTimer = setInterval(predict, PREDICT_MS);
       startScheduler();
     } else {
@@ -650,11 +816,22 @@
   }
 
   // =====================================================
-  //  소리: 줄 튕기는 소리 합성 (Karplus-Strong)
+  //  소리: 악기 6가지 (모두 브라우저 안에서 합성)
   // =====================================================
-  let audio = null, master = null, recDest = null, micGain = null;
+  const INSTRUMENTS = [
+    { key: 'guitar', label: '기타' },
+    { key: 'uke',    label: '우쿨렐레' },
+    { key: 'piano',  label: '피아노' },
+    { key: 'synth',  label: '신스' },
+    { key: 'egtr',   label: '일렉기타' },
+    { key: 'chip',   label: '게임기' },
+  ];
+  let instrument = 'guitar';
+  let audio = null, master = null, recDest = null, micGain = null, driveIn = null;
   const bufCache = {};
-  const ringing = [];              // 줄마다 울리고 있는 소리
+  const voices = [];               // 칸(줄)마다 울리고 있는 소리
+
+  const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
 
   function ensureAudio() {
     if (!audio) {
@@ -662,7 +839,7 @@
       const comp = audio.createDynamicsCompressor();
       comp.threshold.value = -14; comp.ratio.value = 3;
       const tone = audio.createBiquadFilter();
-      tone.type = 'lowpass'; tone.frequency.value = 4200;
+      tone.type = 'lowpass'; tone.frequency.value = 9000;
       master = audio.createGain(); master.gain.value = 0.9;
       master.connect(tone).connect(comp);
       comp.connect(audio.destination);
@@ -670,64 +847,186 @@
       comp.connect(recDest);
       micGain = audio.createGain(); micGain.gain.value = 0;
       micGain.connect(recDest);          // 마이크는 녹화에만 들어가고 스피커로는 안 나옵니다
-      CHORDS.forEach(c => c.notes.forEach(n => n && stringBuffer(n)));
+      // 일렉기타용: 찌그러뜨리기 → 앰프 느낌 필터
+      driveIn = audio.createGain(); driveIn.gain.value = 4;
+      const shaper = audio.createWaveShaper();
+      const curve = new Float32Array(2048);
+      for (let i = 0; i < 2048; i++) { const x = i / 1024 - 1; curve[i] = Math.tanh(3 * x); }
+      shaper.curve = curve; shaper.oversample = '4x';
+      const hp = audio.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 110;
+      const cab = audio.createBiquadFilter(); cab.type = 'lowpass'; cab.frequency.value = 3600; cab.Q.value = 0.8;
+      const out = audio.createGain(); out.gain.value = 0.12;
+      driveIn.connect(shaper).connect(hp).connect(cab).connect(out).connect(master);
+      warmChords();
     }
     if (audio.state === 'suspended') audio.resume();
   }
 
-  function stringBuffer(midi) {
-    if (bufCache[midi]) return bufCache[midi];
-    const sr = audio.sampleRate;
-    const f = 440 * Math.pow(2, (midi - 69) / 12);
+  // ---------- 악기별 코드 음 배치 ----------
+  const UKE_STRINGS = [67, 60, 64, 69];          // 우쿨렐레 G C E A
+  function voicingFor(inst, key) {
+    const lib = CHORD_LIB[key].notes;
+    const played = lib.filter(n => n);
+    const pcs = [...new Set(played.map(n => n % 12))];
+    const root = Math.min(...played) % 12;
+    if (inst === 'guitar') return lib.map(n => n ? n + 12 : null);                 // 기타 운지 그대로, 한 옥타브 위
+    if (inst === 'egtr') return played.slice(0, 4).map(n => n + 12);               // 낮은 쪽 4줄만 (찌그러져도 깔끔하게)
+    if (inst === 'uke') return UKE_STRINGS.map(s => { for (let f = 0; f < 8; f++) if (pcs.includes((s + f) % 12)) return s + f; return s; });
+    // 피아노·신스·게임기: 왼손 베이스(근음) + 가운데 도 위로 모은 화음
+    const bass = 48 + ((root - 0 + 12) % 12);
+    const upper = [];
+    for (let m = 60; m < 72; m++) if (pcs.includes(m % 12)) upper.push(m);
+    return [bass].concat(upper);
+  }
+  function warmChords() {
+    if (!audio || !KS[instrument]) return;
+    MODELS.chord.items.forEach(c => voicingFor(instrument, c.key).forEach(n => n && ksBuffer(instrument, n)));
+  }
+
+  // ---------- 줄 튕기는 소리 (기타·우쿨렐레·일렉기타) ----------
+  const KS = {
+    guitar: { decay: 0.9978, bright: 0.72, len: 3.2, vol: 0.25 },
+    uke:    { decay: 0.9940, bright: 0.80, len: 1.8, vol: 0.28 },
+    egtr:   { decay: 0.9993, bright: 0.60, len: 4.0, vol: 0.20 },
+  };
+  function ksBuffer(inst, midi) {
+    const id = inst + midi;
+    if (bufCache[id]) return bufCache[id];
+    const p = KS[inst], sr = audio.sampleRate, f = mtof(midi);
     const N = Math.max(2, Math.round(sr / f));
-    const len = Math.floor(sr * 3.2);
+    const len = Math.floor(sr * p.len);
     const data = new Float32Array(len);
     let prev = 0;
-    for (let i = 0; i < N; i++) {           // 부드러운 잡음으로 시작
-      const r = Math.random() * 2 - 1;
-      prev = prev * 0.45 + r * 0.55;
-      data[i] = prev;
-    }
-    const decay = 0.9965 - (midi - 40) * 0.00004;
-    for (let i = N; i < len; i++) {
-      data[i] = decay * 0.5 * (data[i - N] + data[i - N + 1]);
-    }
+    for (let i = 0; i < N; i++) { const r = Math.random() * 2 - 1; prev = prev * (1 - p.bright) + r * p.bright; data[i] = prev; }
+    const decay = p.decay - (midi - 52) * 0.00003;
+    for (let i = N; i < len; i++) data[i] = decay * 0.5 * (data[i - N] + data[i - N + 1]);
     let peak = 0; for (let i = 0; i < N * 4; i++) peak = Math.max(peak, Math.abs(data[i]));
     for (let i = 0; i < len; i++) data[i] /= peak || 1;
     const buf = audio.createBuffer(1, len, sr);
     buf.copyToChannel(data, 0);
-    bufCache[midi] = { buf, rate: f / (sr / N) };
-    return bufCache[midi];
+    return (bufCache[id] = { buf, rate: f / (sr / N) });
   }
 
-  function pluck(stringIdx, midi, t, vel) {
-    const prev = ringing[stringIdx];
-    if (prev) { prev.g.gain.setTargetAtTime(0, t, 0.012); prev.src.stop(t + 0.15); }
-    const { buf, rate } = stringBuffer(midi);
+  function stopSlot(slot, t, fade = 0.015) {
+    const v = voices[slot];
+    if (!v) return;
+    v.g.gain.cancelScheduledValues(t);
+    v.g.gain.setTargetAtTime(0, t, fade);
+    v.srcs.forEach(s => { try { s.stop(t + fade * 10); } catch {} });
+    voices[slot] = null;
+  }
+
+  function pluck(slot, midi, t, vel) {
+    stopSlot(slot, t);
+    const { buf, rate } = ksBuffer(instrument, midi);
     const src = audio.createBufferSource();
     src.buffer = buf; src.playbackRate.value = rate;
-    const g = audio.createGain(); g.gain.value = vel * 0.22;
-    src.connect(g).connect(master);
+    const g = audio.createGain(); g.gain.value = vel * KS[instrument].vol;
+    src.connect(g).connect(instrument === 'egtr' ? driveIn : master);
     src.start(t);
-    ringing[stringIdx] = { src, g };
+    voices[slot] = { g, srcs: [src] };
   }
 
+  // ---------- 피아노 ----------
+  function pianoNote(slot, m, t, vel) {
+    stopSlot(slot, t, 0.04);
+    const f = mtof(m), dur = Math.max(1.2, 3 - (m - 48) * 0.05);
+    const g = audio.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vel * 0.10, t + 0.005);
+    g.gain.exponentialRampToValueAtTime(vel * 0.035, t + 0.3);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    const lp = audio.createBiquadFilter(); lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(7000, t); lp.frequency.exponentialRampToValueAtTime(1400, t + 0.9);
+    g.connect(lp).connect(master);
+    const srcs = [[1, 1], [2, 0.5], [3, 0.22], [4, 0.12], [6, 0.04]].map(([hm, a]) => {
+      const o = audio.createOscillator(); o.type = 'sine';
+      o.frequency.value = f * hm * (1 + 0.0004 * hm * hm);
+      const og = audio.createGain(); og.gain.value = a;
+      o.connect(og).connect(g); o.start(t); o.stop(t + dur + 0.05);
+      return o;
+    });
+    voices[slot] = { g, srcs };
+  }
+
+  // ---------- 신스 ----------
+  function padNote(slot, m, t, vel, hold) {
+    stopSlot(slot, t, 0.05);
+    const f = mtof(m);
+    const g = audio.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vel * 0.075, t + 0.03);
+    g.gain.setTargetAtTime(vel * 0.055, t + 0.03, 0.25);
+    g.gain.setTargetAtTime(0, t + hold, 0.18);
+    const lp = audio.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400; lp.Q.value = 2;
+    g.connect(lp).connect(master);
+    const srcs = [-7, 7].map(c => {
+      const o = audio.createOscillator(); o.type = 'sawtooth';
+      o.frequency.value = f; o.detune.value = c;
+      o.connect(g); o.start(t); o.stop(t + hold + 1.2);
+      return o;
+    });
+    voices[slot] = { g, srcs };
+  }
+
+  // ---------- 게임기 (네모파) ----------
+  let pulseWave = null;
+  function chipNote(slot, m, t, vel, hold) {
+    stopSlot(slot, t, 0.005);
+    if (!pulseWave) {               // 25% 펄스파: 옛날 게임기 소리
+      const n = 32, re = new Float32Array(n), im = new Float32Array(n);
+      for (let k = 1; k < n; k++) im[k] = (2 / (k * Math.PI)) * Math.sin(k * Math.PI * 0.25);
+      pulseWave = audio.createPeriodicWave(re, im);
+    }
+    const g = audio.createGain();
+    g.gain.setValueAtTime(vel * 0.13, t);
+    g.gain.setValueAtTime(vel * 0.13, t + hold * 0.6);
+    g.gain.linearRampToValueAtTime(0.0001, t + hold);
+    g.connect(master);
+    const o = audio.createOscillator(); o.setPeriodicWave(pulseWave);
+    o.frequency.value = mtof(m); o.connect(g); o.start(t); o.stop(t + hold + 0.05);
+    voices[slot] = { g, srcs: [o] };
+  }
+
+  // ---------- 한 번 치기 ----------
   function strum(dir, t) {
-    const notes = CHORDS.find(c => c.key === chord).notes;
+    const notes = voicingFor(instrument, chord);
     let idx = notes.map((n, i) => n ? i : -1).filter(i => i >= 0);
-    if (dir === 'U') idx = idx.filter(i => i >= 2).reverse();     // 업은 높은 줄 위주로
-    const gap = dir === 'D' ? 0.013 : 0.010;
-    const vel = dir === 'D' ? 1 : 0.7;
-    idx.forEach((s, k) => pluck(s, notes[s], t + k * gap, vel * (0.9 + Math.random() * 0.2)));
+    const up = dir === 'U';
+    const vel = up ? 0.7 : 1;
+    const step = stepDur();
+    const hold = pattern === 'ONE' ? step * 8 : step * 0.9;     // '길게'면 한 마디 동안
+    const rnd = () => 0.9 + Math.random() * 0.2;
+    if (KS[instrument]) {
+      if (up) idx = (instrument === 'uke' ? idx : idx.filter(i => i >= 2)).reverse();   // 업은 높은 줄 위주로
+      const gap = instrument === 'uke' ? (up ? 0.008 : 0.011) : instrument === 'egtr' ? 0.008 : (up ? 0.010 : 0.013);
+      idx.forEach((s, k) => pluck(s, notes[s], t + k * gap, vel * rnd()));
+      return;
+    }
+    if (up) idx = idx.slice(1);                                  // 업은 베이스 빼고
+    idx.forEach((s, k) => {
+      const tt = t + k * 0.004;
+      if (instrument === 'piano') pianoNote(s, notes[s], tt, vel * rnd());
+      else if (instrument === 'synth') padNote(s, notes[s], tt, vel, hold);
+      else chipNote(s, notes[s], tt, vel, Math.min(hold, pattern === 'ONE' ? 1.4 : 0.22));
+    });
   }
 
   function muteAll(t) {
-    ringing.forEach((r, i) => {
-      if (!r) return;
-      r.g.gain.setTargetAtTime(0, t, 0.03); r.src.stop(t + 0.3);
-      ringing[i] = null;
-    });
+    voices.forEach((v, i) => { if (v) stopSlot(i, t, 0.03); });
   }
+
+  function setInstrument(key) {
+    if (instrument === key) return;
+    if (audio) muteAll(audio.currentTime);
+    instrument = key;
+    document.querySelectorAll('#instGroup button').forEach(b => b.setAttribute('aria-pressed', b.dataset.inst === key));
+    warmChords();
+    if (pattern === 'ONE') strumNow = true;                      // 바로 새 악기 소리를 들려줌
+  }
+  $('instGroup').innerHTML = INSTRUMENTS.map(i =>
+    '<button type="button" data-inst="' + i.key + '" aria-pressed="' + (i.key === instrument) + '">' + i.label + '</button>').join('');
+  $('instGroup').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { ensureAudio(); setInstrument(b.dataset.inst); }));
 
   // =====================================================
   //  박자 맞춰 치기 (코드·패턴은 다음 칸에서 바뀜)
@@ -860,7 +1159,7 @@
   $('saveBtn').addEventListener('click', () => {
     if (totalSamples() === 0) { toast('저장할 사진이 없어요'); return; }
     const pack = m => Object.fromEntries(Object.entries(m.samples).map(([k, list]) => [k, list.map(a => Array.from(a, v => Math.round(v * 1e4) / 1e4))]));
-    const json = JSON.stringify({ app: 'finger-guitar', v: 2, chord: pack(MODELS.chord), stroke: pack(MODELS.stroke), thumbs });
+    const json = JSON.stringify({ app: 'finger-guitar', v: 2, chordList: activeChords(), chord: pack(MODELS.chord), stroke: pack(MODELS.stroke), thumbs });
     download(new Blob([json], { type: 'application/json' }), '손가락기타-모델.json');
   });
   $('loadBtn').addEventListener('click', () => $('fileInput').click());
@@ -870,6 +1169,8 @@
     try {
       const json = JSON.parse(await f.text());
       if (json.app !== 'finger-guitar' || json.v !== 2) throw new Error();
+      MODELS.chord.samples = {}; thumbs.chord = {};
+      setChordList(json.chordList || START_CHORDS.concat(json.chords || []));
       ['chord', 'stroke'].forEach(name => {
         const m = MODELS[name];
         Object.keys(m.samples).forEach(k => m.samples[k] = ((json[name] || {})[k] || []).map(a => Float32Array.from(a)));
