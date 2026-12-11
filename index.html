@@ -156,6 +156,15 @@
     box-shadow: 0 12px 32px rgba(27,31,35,0.35); transform: scale(1.06);
   }
   .key.pending { box-shadow: 0 0 0 3px var(--ink), 0 8px 24px rgba(30,40,50,0.10); }
+  .key .thumb {
+    position: absolute; top: 50%; translate: 0 -50%;
+    width: 60px; height: 60px; border-radius: 16px; object-fit: cover;
+    border: 2px solid #fff; box-shadow: 0 6px 18px rgba(30,40,50,0.18);
+    background: #fff; pointer-events: none;
+  }
+  .left .key .thumb { left: calc(100% + 14px); }
+  .right .key .thumb { right: calc(100% + 14px); }
+  .key .thumb[hidden] { display: none; }
   .key .clear, .none .clear {
     position: absolute; right: -4px; top: -4px;
     width: 24px; height: 24px; border-radius: 50%;
@@ -371,7 +380,8 @@
     const shape = item.fingers ? '손가락 ' + item.fingers + '개' : '주먹';
     b.setAttribute('aria-label', hand + shape + ', ' + item.label);
     b.innerHTML = '<span class="main' + (modelName === 'stroke' ? ' word' : '') + '">' + item.label + '</span>'
-      + '<span class="sub"></span><span class="clear" aria-hidden="true" title="이 클래스 사진 지우기">×</span>';
+      + '<span class="sub"></span><span class="clear" aria-hidden="true" title="이 클래스 사진 지우기">×</span>'
+      + '<img class="thumb" alt="' + item.label + ' 손 모양" hidden>';
     return b;
   }
   function makeNone() {
@@ -402,6 +412,10 @@
         else sub.innerHTML = it.fingers ? '<span class="dot"></span>'.repeat(it.fingers) : '<span class="fist"></span>';
         const isNow = name === 'chord' ? chord === it.key : pattern === it.key;
         b.classList.toggle('has', count > 0);
+        const img = b.querySelector('.thumb');
+        const src = thumbs[name][it.key];
+        if (src) { if (img.getAttribute('src') !== src) img.src = src; img.hidden = false; }
+        else { img.hidden = true; img.removeAttribute('src'); }
         b.classList.toggle('on', mode === 'train' ? (capture && capture.model === name && capture.key === it.key) : isNow);
       });
       const nb = els[name][NONE];
@@ -446,6 +460,7 @@
     el.querySelector('.clear').addEventListener('pointerdown', e => {
       e.stopPropagation(); e.preventDefault();
       MODELS[modelName].samples[key] = [];
+      delete thumbs[modelName][key];
       toast('지웠어요'); render();
     });
   }
@@ -454,6 +469,33 @@
   //  사진 찍기 (왼손 = 화면 왼쪽 반, 오른손 = 화면 오른쪽 반)
   // =====================================================
   // 카메라 원본은 거울 반전 전이라, 화면 왼쪽 = 원본의 오른쪽 반입니다.
+  // 클래스마다 처음 찍힌 사진을 손 모양 메모로 보여 줌
+  const thumbs = { chord: {}, stroke: {} };
+  const thumbCanvas = document.createElement('canvas');
+  thumbCanvas.width = thumbCanvas.height = 120;
+  function makeThumb(side) {
+    const vw = video.videoWidth, vh = video.videoHeight;
+    // 기본: 해당 쪽 반의 가운데 정사각형
+    let cx = side === 'left' ? 0.75 : 0.25, cy = 0.5, size = Math.min(vw / 2, vh);
+    cx *= vw; cy *= vh;
+    // 손 관절이 보이면 손 주변만 잘라냄 (원본 기준: 화면 왼쪽 = 원본 오른쪽)
+    const hand = (lastHands || []).find(lm => side === 'left' ? lm[0].x >= 0.5 : lm[0].x < 0.5);
+    if (hand) {
+      const xs = hand.map(p => p.x * vw), ys = hand.map(p => p.y * vh);
+      const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+      cx = (x0 + x1) / 2; cy = (y0 + y1) / 2;
+      size = Math.max(x1 - x0, y1 - y0) * 1.35;
+    }
+    size = Math.min(size, vw, vh);
+    const sx = Math.max(0, Math.min(vw - size, cx - size / 2));
+    const sy = Math.max(0, Math.min(vh - size, cy - size / 2));
+    const c = thumbCanvas.getContext('2d');
+    c.save(); c.translate(120, 0); c.scale(-1, 1);          // 화면처럼 거울 반전
+    c.drawImage(video, sx, sy, size, size, 0, 0, 120, 120);
+    c.restore();
+    return thumbCanvas.toDataURL('image/jpeg', 0.8);
+  }
+
   function halfFeature(side) {
     return tf.tidy(() => {
       const img = tf.browser.fromPixels(video);
@@ -484,6 +526,7 @@
     const m = MODELS[capture.model];
     const feat = halfFeature(m.side);
     m.samples[capture.key].push(feat.dataSync().slice());
+    if (m.samples[capture.key].length === 1 && capture.key !== NONE) thumbs[capture.model][capture.key] = makeThumb(m.side);
     feat.dispose();
     render();
   }
@@ -794,7 +837,7 @@
   $('saveBtn').addEventListener('click', () => {
     if (totalSamples() === 0) { toast('저장할 사진이 없어요'); return; }
     const pack = m => Object.fromEntries(Object.entries(m.samples).map(([k, list]) => [k, list.map(a => Array.from(a, v => Math.round(v * 1e4) / 1e4))]));
-    const json = JSON.stringify({ app: 'finger-guitar', v: 1, chord: pack(MODELS.chord), stroke: pack(MODELS.stroke) });
+    const json = JSON.stringify({ app: 'finger-guitar', v: 1, chord: pack(MODELS.chord), stroke: pack(MODELS.stroke), thumbs });
     download(new Blob([json], { type: 'application/json' }), '손가락기타-모델.json');
   });
   $('loadBtn').addEventListener('click', () => $('fileInput').click());
@@ -807,6 +850,7 @@
       ['chord', 'stroke'].forEach(name => {
         const m = MODELS[name];
         Object.keys(m.samples).forEach(k => m.samples[k] = ((json[name] || {})[k] || []).map(a => Float32Array.from(a)));
+        thumbs[name] = Object.assign({}, (json.thumbs || {})[name]);
         m.knn = null; m.trained = 0;
       });
       setMode('train');
@@ -815,6 +859,7 @@
   });
   $('resetBtn').addEventListener('click', () => {
     if (!confirm('찍은 사진을 모두 지울까요?')) return;
+    thumbs.chord = {}; thumbs.stroke = {};
     Object.values(MODELS).forEach(m => {
       Object.keys(m.samples).forEach(k => m.samples[k] = []);
       if (m.knn) m.knn.clearAllClasses();
