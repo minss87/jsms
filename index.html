@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>손가락 오케스트라</title>
+<title>손가락 기타</title>
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;500;700&display=swap" rel="stylesheet">
@@ -14,6 +14,7 @@
     --paper: #EEF0F2;
     --glass: rgba(255,255,255,0.55);
     --glass-line: rgba(255,255,255,0.95);
+    --rec: #D93036;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; }
@@ -23,8 +24,7 @@
     color: var(--ink);
     font-family: 'Noto Sans KR', system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
-    user-select: none;
-    -webkit-user-select: none;
+    user-select: none; -webkit-user-select: none;
   }
   button { font: inherit; color: inherit; }
   button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
@@ -42,21 +42,18 @@
   .bg-video {
     position: absolute; inset: -80px;
     width: calc(100% + 160px); height: calc(100% + 160px);
-    object-fit: cover;
-    filter: blur(44px) saturate(1.1);
+    object-fit: cover; filter: blur(44px) saturate(1.1);
     transform: scaleX(-1);
     opacity: 0; transition: opacity .6s;
   }
   .wash { position: absolute; inset: 0; background: rgba(246,247,248,0.55); }
   .cam {
     position: absolute; left: 50%; top: 50%;
-    width: min(720px, 56vw);
-    aspect-ratio: 4 / 3;
-    translate: -50% -52%;
+    width: min(720px, 56vw); aspect-ratio: 4 / 3;
+    translate: -50% -54%;
   }
   .cam video {
-    width: 100%; height: 100%;
-    object-fit: cover;
+    width: 100%; height: 100%; object-fit: cover;
     transform: scaleX(-1);
     -webkit-mask-image: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent),
                         linear-gradient(to bottom, transparent, #000 14%, #000 86%, transparent);
@@ -67,39 +64,75 @@
     opacity: 0; transition: opacity .6s;
   }
   .live .bg-video, .live .cam video { opacity: 1; }
+  .divider {
+    position: absolute; left: 50%; top: 12%; bottom: 12%; width: 0;
+    border-left: 1.5px dashed rgba(255,255,255,0.75);
+    pointer-events: none;
+  }
+  .half {
+    position: absolute; top: 10%; bottom: 10%; width: 40%;
+    border-radius: 18px; pointer-events: none;
+    box-shadow: inset 0 0 0 3px var(--ink);
+    opacity: 0; transition: opacity .15s;
+  }
+  .half.l { left: 9%; } .half.r { right: 9%; }
+  .cap-left .half.l, .cap-right .half.r { opacity: 1; }
+  .overlay {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    transform: scaleX(-1); pointer-events: none;
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent),
+                        linear-gradient(to bottom, transparent, #000 10%, #000 90%, transparent);
+    -webkit-mask-composite: source-in;
+            mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent),
+                        linear-gradient(to bottom, transparent, #000 10%, #000 90%, transparent);
+            mask-composite: intersect;
+  }
   .status {
     position: absolute; left: 50%; top: 50%; translate: -50% -50%;
     font-size: 15px; color: var(--ink-2); text-align: center; white-space: pre-line;
   }
-  .rec {
-    position: absolute; right: 12%; top: 12%;
-    width: 12px; height: 12px; border-radius: 50%;
-    background: #E5484D; opacity: 0;
+
+  /* 리듬 표시 */
+  .rhythm {
+    position: absolute; left: 50%; top: calc(100% + 10px); translate: -50% 0;
+    display: flex; gap: 6px;
   }
-  .capturing .rec { opacity: 1; animation: blink 0.8s ease-in-out infinite; }
-  @keyframes blink { 50% { opacity: .3; } }
+  .rhythm span {
+    width: 34px; height: 34px; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 17px; font-weight: 700; color: var(--ink-2);
+    background: rgba(255,255,255,0.45);
+    transition: background .06s, color .06s;
+  }
+  .rhythm span.now { background: var(--ink); color: #fff; }
+  .train .rhythm { visibility: hidden; }
 
   /* ---------- 상단 ---------- */
   h1 {
     position: fixed; left: 40px; top: 32px; margin: 0;
     font-size: 17px; font-weight: 500; letter-spacing: -0.01em;
   }
-  .tools { position: fixed; right: 32px; top: 24px; display: flex; gap: 8px; }
+  .tools { position: fixed; right: 32px; top: 24px; display: flex; gap: 8px; align-items: center; }
   .tool {
     appearance: none; cursor: pointer;
     min-height: 40px; padding: 8px 16px; border-radius: 999px;
-    border: 1px solid var(--glass-line);
-    background: var(--glass);
+    border: 1px solid var(--glass-line); background: var(--glass);
     backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
     font-size: 14px; color: var(--ink-2);
     box-shadow: 0 6px 18px rgba(30,40,50,0.06);
+    display: flex; align-items: center; gap: 8px;
   }
   .tool:hover { color: var(--ink); }
+  .tool[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .tool .rdot { width: 10px; height: 10px; border-radius: 50%; background: var(--rec); }
+  .tool.recording { background: var(--rec); color: #fff; border-color: var(--rec); }
+  .tool.recording .rdot { background: #fff; border-radius: 2px; }
+  .gap { width: 8px; }
 
-  /* ---------- 음 버튼 ---------- */
+  /* ---------- 코드 / 스트로크 버튼 ---------- */
   .side {
-    position: fixed; top: 50%; translate: 0 -55%;
-    display: flex; flex-direction: column; gap: 18px;
+    position: fixed; top: 50%; translate: 0 -58%;
+    display: flex; flex-direction: column; align-items: center; gap: 16px;
   }
   .side.left { left: 6%; }
   .side.right { right: 6%; }
@@ -107,35 +140,45 @@
     position: relative;
     appearance: none; cursor: pointer; touch-action: none;
     width: 84px; height: 84px; border-radius: 50%;
-    border: 1px solid var(--glass-line);
-    background: var(--glass);
-    color: var(--ink);
+    border: 1px solid var(--glass-line); background: var(--glass); color: var(--ink);
     backdrop-filter: blur(20px) saturate(160%); -webkit-backdrop-filter: blur(20px) saturate(160%);
     box-shadow: 0 8px 24px rgba(30,40,50,0.10);
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
     transition: background .12s, color .12s, box-shadow .12s, transform .12s;
   }
-  .key .note { font-size: 26px; font-weight: 700; line-height: 1; }
+  .key .main { font-size: 24px; font-weight: 700; line-height: 1; }
+  .key .main.word { font-size: 16px; }
   .key .sub { height: 14px; display: flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 500; }
   .key .dot { width: 4px; height: 4px; border-radius: 50%; background: currentColor; opacity: .6; }
+  .key .fist { width: 9px; height: 9px; border-radius: 50%; background: currentColor; opacity: .6; }
   .key.on {
     background: var(--ink); color: #fff; border-color: var(--ink);
-    box-shadow: 0 12px 32px rgba(27,31,35,0.35);
-    transform: scale(1.06);
+    box-shadow: 0 12px 32px rgba(27,31,35,0.35); transform: scale(1.06);
   }
-  .key.sel { box-shadow: 0 0 0 3px var(--ink), 0 8px 24px rgba(30,40,50,0.10); }
-  .key .clear {
+  .key.pending { box-shadow: 0 0 0 3px var(--ink), 0 8px 24px rgba(30,40,50,0.10); }
+  .key .clear, .none .clear {
     position: absolute; right: -4px; top: -4px;
     width: 24px; height: 24px; border-radius: 50%;
     border: 0; background: var(--ink); color: #fff;
-    font-size: 14px; line-height: 24px; cursor: pointer;
+    font-size: 14px; line-height: 24px; text-align: center; cursor: pointer;
     display: none;
   }
-  .train .key.has:hover .clear { display: block; }
+  .train .has:hover .clear { display: block; }
+  .none {
+    position: relative;
+    appearance: none; cursor: pointer; touch-action: none;
+    min-height: 40px; padding: 6px 16px; border-radius: 999px;
+    border: 1px solid var(--glass-line); background: var(--glass);
+    backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+    font-size: 13px; color: var(--ink-2);
+    display: flex; align-items: center; gap: 6px;
+  }
+  .none .count { font-size: 12px; opacity: .7; }
+  .none.on { background: var(--ink); color: #fff; border-color: var(--ink); }
 
   /* ---------- 하단 ---------- */
   .bottom {
-    position: fixed; left: 50%; bottom: 40px; translate: -50% 0;
+    position: fixed; left: 50%; bottom: 36px; translate: -50% 0;
     display: flex; align-items: center; gap: 12px;
   }
   .seg {
@@ -151,18 +194,27 @@
   }
   .seg button[aria-pressed="true"] { background: var(--ink); color: #fff; font-weight: 700; }
   .pill {
-    appearance: none; cursor: pointer; touch-action: none;
+    appearance: none; cursor: pointer;
     min-height: 54px; padding: 10px 24px; border-radius: 999px;
-    border: 1px solid var(--glass-line); background: var(--glass);
+    border: 1px solid var(--ink); background: var(--ink); color: #fff;
+    font-size: 15px; font-weight: 700;
+    box-shadow: 0 8px 24px rgba(30,40,50,0.08);
+  }
+  .bpm {
+    display: flex; align-items: center; gap: 2px; padding: 5px; border-radius: 999px;
+    background: var(--glass); border: 1px solid var(--glass-line);
     backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
     box-shadow: 0 8px 24px rgba(30,40,50,0.08);
-    font-size: 15px; font-weight: 500; color: var(--ink);
-    display: flex; align-items: center; gap: 8px;
   }
-  .pill.on { background: var(--ink); color: #fff; border-color: var(--ink); }
-  .pill .count { font-size: 12px; opacity: .7; }
-  .pill.primary { background: var(--ink); color: #fff; border-color: var(--ink); font-weight: 700; }
+  .bpm button {
+    appearance: none; cursor: pointer; border: 0; background: transparent;
+    width: 44px; height: 44px; border-radius: 50%; font-size: 20px; color: var(--ink-2);
+  }
+  .bpm button:hover { background: rgba(255,255,255,0.7); }
+  .bpm output { min-width: 74px; text-align: center; font-size: 15px; font-weight: 700; }
+  .bpm output small { font-size: 11px; font-weight: 500; color: var(--ink-2); margin-left: 3px; }
   .play .train-only { display: none; }
+  .train .play-only { display: none; }
 
   /* ---------- 알림 ---------- */
   .toast {
@@ -170,14 +222,16 @@
     padding: 10px 20px; border-radius: 999px;
     background: var(--ink); color: #fff; font-size: 14px;
     opacity: 0; pointer-events: none; transition: opacity .2s, translate .2s;
+    z-index: 5;
   }
   .toast.show { opacity: 1; translate: -50% 0; }
 
-  @media (max-width: 820px) {
+  @media (max-width: 900px) {
     .side.left { left: 3%; } .side.right { right: 3%; }
-    .key { width: 68px; height: 68px; } .key .note { font-size: 22px; }
-    .cam { width: 64vw; }
-    h1 { left: 20px; top: 20px; } .tools { right: 16px; top: 14px; }
+    .key { width: 68px; height: 68px; } .key .main { font-size: 20px; } .key .main.word { font-size: 14px; }
+    .cam { width: 62vw; }
+    h1 { left: 20px; top: 20px; } .tools { right: 12px; top: 12px; }
+    .tools .gap, #saveBtn, #loadBtn { display: none; }
   }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition: none !important; animation: none !important; }
@@ -191,30 +245,40 @@
     <div class="wash" aria-hidden="true"></div>
     <div class="cam">
       <video id="video" muted playsinline aria-label="카메라 화면"></video>
+      <canvas class="overlay" id="overlay" aria-hidden="true"></canvas>
+      <div class="divider" aria-hidden="true"></div>
+      <div class="half l" aria-hidden="true"></div>
+      <div class="half r" aria-hidden="true"></div>
       <div class="status" id="status">준비 중…</div>
-      <span class="rec" aria-hidden="true"></span>
+      <div class="rhythm" id="rhythm" aria-hidden="true"></div>
     </div>
   </div>
 
-  <h1>손가락 오케스트라</h1>
+  <h1>손가락 기타</h1>
 
   <div class="tools">
+    <button class="tool" id="recBtn" type="button"><span class="rdot" aria-hidden="true"></span><span id="recLabel">녹화</span></button>
+    <button class="tool" id="micBtn" type="button" aria-pressed="false">마이크</button>    <span class="gap"></span>
     <button class="tool" id="saveBtn" type="button">저장</button>
     <button class="tool" id="loadBtn" type="button">불러오기</button>
     <button class="tool" id="resetBtn" type="button">초기화</button>
     <input type="file" id="fileInput" accept=".json,application/json" hidden>
   </div>
 
-  <div class="side left" id="leftSide" aria-label="왼손"></div>
-  <div class="side right" id="rightSide" aria-label="오른손"></div>
+  <div class="side left" id="leftSide" aria-label="왼손 코드"></div>
+  <div class="side right" id="rightSide" aria-label="오른손 스트로크"></div>
 
   <div class="bottom">
-    <button class="pill train-only" id="restBtn" type="button" data-key="REST">쉼 <span class="count" id="restCount">0</span></button>
     <div class="seg" role="group" aria-label="모드">
       <button type="button" id="trainTab" aria-pressed="true">학습</button>
       <button type="button" id="playTab" aria-pressed="false">연주</button>
     </div>
-    <button class="pill primary train-only" id="fitBtn" type="button">학습시키기</button>
+    <button class="pill train-only" id="fitBtn" type="button">학습시키기</button>
+    <div class="bpm play-only" role="group" aria-label="빠르기">
+      <button type="button" id="bpmDown" aria-label="느리게">−</button>
+      <output id="bpmOut">90<small>BPM</small></output>
+      <button type="button" id="bpmUp" aria-label="빠르게">+</button>
+    </div>
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -223,147 +287,220 @@
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.1/dist/mobilenet.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/knn-classifier@1.2.6/dist/knn-classifier.min.js"></script>
   <script>
-  // ===================== 설정 =====================
-  // 음을 바꾸고 싶으면 여기만 고치면 됩니다.
-  const KEYS = [
-    { key: 'L1', side: 'left',  fingers: 1, note: '도', freq: 261.63 },
-    { key: 'L2', side: 'left',  fingers: 2, note: '레', freq: 293.66 },
-    { key: 'L3', side: 'left',  fingers: 3, note: '미', freq: 329.63 },
-    { key: 'L4', side: 'left',  fingers: 4, note: '파', freq: 349.23 },
-    { key: 'R1', side: 'right', fingers: 1, note: '솔', freq: 392.00 },
-    { key: 'R2', side: 'right', fingers: 2, note: '라', freq: 440.00 },
-    { key: 'R3', side: 'right', fingers: 3, note: '시', freq: 493.88 },
-    { key: 'R4', side: 'right', fingers: 4, note: '도', freq: 523.25 },
+  // =====================================================
+  //  설정: 코드·패턴·빠르기는 여기서 바꿀 수 있습니다.
+  // =====================================================
+  // 기타 줄 번호: 0=6번줄(낮은 미) … 5=1번줄(높은 미). null = 치지 않는 줄
+  const CHORDS = [
+    { key: 'C',  label: 'C',  fingers: 1, notes: [null, 48, 52, 55, 60, 64] },
+    { key: 'G',  label: 'G',  fingers: 2, notes: [43, 47, 50, 55, 59, 67] },
+    { key: 'Am', label: 'Am', fingers: 3, notes: [null, 45, 52, 57, 60, 64] },
+    { key: 'F',  label: 'F',  fingers: 4, notes: [41, 48, 53, 57, 60, 65] },
   ];
-  const REST = 'REST';
-  const CAPTURE_MS = 120;     // 꾹 누르고 있을 때 사진 찍는 간격
-  const PREDICT_MS = 90;      // 연주 모드에서 판별하는 간격
-  const STABLE_FRAMES = 3;    // 같은 결과가 몇 번 이어져야 소리를 낼지
-  const MIN_CONFIDENCE = 0.75;
+  // 한 마디 = 8칸(8분음표). D = 다운(↓), U = 업(↑), 0 = 쉼
+  const STROKES = [
+    { key: 'ONE',     label: '길게',   fingers: 1, steps: ['D',0,0,0,0,0,0,0] },
+    { key: 'EIGHT',   label: '8비트',  fingers: 2, steps: ['D','U','D','U','D','U','D','U'] },
+    { key: 'CALYPSO', label: '칼립소', fingers: 3, steps: ['D',0,'D','U',0,'U','D','U'] },
+    { key: 'STOP',    label: '멈춤',   fingers: 0, steps: [0,0,0,0,0,0,0,0] },
+  ];
+  const NONE = 'NONE';
+  let bpm = 90;
+  const BPM_MIN = 60, BPM_MAX = 140, BPM_STEP = 5;
+  const CAPTURE_MS = 120;      // 꾹 누르고 있을 때 사진 찍는 간격
+  const PREDICT_MS = 90;       // 연주 모드에서 판별하는 간격
+  const STABLE_FRAMES = 2;     // 같은 결과가 몇 번 이어져야 바꿀지
+  const MIN_CONFIDENCE = 0.7;
 
-  // ===================== 상태 =====================
-  const samples = {};          // key -> Float32Array[] (MobileNet 특징값)
-  [...KEYS.map(k => k.key), REST].forEach(k => samples[k] = []);
+  // =====================================================
+  //  상태
+  // =====================================================
+  const MODELS = {
+    chord:  { side: 'left',  items: CHORDS,  samples: {}, knn: null, trained: 0, candidate: null, streak: 0 },
+    stroke: { side: 'right', items: STROKES, samples: {}, knn: null, trained: 0, candidate: null, streak: 0 },
+  };
+  Object.values(MODELS).forEach(m => {
+    m.items.forEach(it => m.samples[it.key] = []);
+    m.samples[NONE] = [];
+  });
   let net = null;
-  let knn = null;
   let mode = 'train';
-  let trainedCount = 0;
+  let capture = null;            // { model, key }
   let captureTimer = null;
-  let capturingKey = null;
-  let selectedKey = null;
   let predictTimer = null;
-  let candidate = null, streak = 0, current = null;
-  let audio = null;
+  let chord = 'C';               // 지금 코드
+  let pattern = null;            // 지금 스트로크 패턴 (null = 아직 없음)
+  let strumNow = false;
 
   const $ = id => document.getElementById(id);
-  const video = $('video'), bgVideo = $('bgVideo');
-  const statusEl = $('status');
-  const keyEls = {};
+  const video = $('video'), bgVideo = $('bgVideo'), statusEl = $('status');
+  const els = { chord: {}, stroke: {} };
 
-  // ===================== 화면 만들기 =====================
-  KEYS.forEach(k => {
+  // =====================================================
+  //  화면 만들기
+  // =====================================================
+  function makeKey(modelName, item) {
     const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'key';
-    b.dataset.key = k.key;
-    b.setAttribute('aria-label', (k.side === 'left' ? '왼손 ' : '오른손 ') + k.fingers + ' ' + k.note);
-    b.innerHTML = '<span class="note">' + k.note + '</span><span class="sub"></span>'
-      + '<span class="clear" role="button" aria-label="이 클래스 사진 지우기" title="이 클래스 사진 지우기">×</span>';
-    (k.side === 'left' ? $('leftSide') : $('rightSide')).appendChild(b);
-    keyEls[k.key] = b;
-    bindKey(b, k.key);
-  });
-  bindKey($('restBtn'), REST);
-
-  function renderKeys() {
-    KEYS.forEach(k => {
-      const b = keyEls[k.key];
-      const sub = b.querySelector('.sub');
-      const n = samples[k.key].length;
-      if (mode === 'train') {
-        sub.textContent = n;
-      } else {
-        sub.innerHTML = '<span class="dot"></span>'.repeat(k.fingers);
-      }
-      b.classList.toggle('has', n > 0);
-      b.classList.toggle('on', mode === 'train' ? capturingKey === k.key : current === k.key);
-      b.classList.toggle('sel', mode === 'train' && selectedKey === k.key && capturingKey !== k.key);
+    b.type = 'button'; b.className = 'key';
+    const hand = modelName === 'chord' ? '왼손 ' : '오른손 ';
+    const shape = item.fingers ? '손가락 ' + item.fingers + '개' : '주먹';
+    b.setAttribute('aria-label', hand + shape + ', ' + item.label);
+    b.innerHTML = '<span class="main' + (modelName === 'stroke' ? ' word' : '') + '">' + item.label + '</span>'
+      + '<span class="sub"></span><span class="clear" aria-hidden="true" title="이 클래스 사진 지우기">×</span>';
+    return b;
+  }
+  function makeNone() {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'none train-only';
+    b.innerHTML = '손 없음 <span class="count">0</span><span class="clear" aria-hidden="true" title="이 클래스 사진 지우기">×</span>';
+    return b;
+  }
+  Object.entries(MODELS).forEach(([name, m]) => {
+    const wrap = $(m.side === 'left' ? 'leftSide' : 'rightSide');
+    m.items.forEach(it => {
+      const b = makeKey(name, it);
+      wrap.appendChild(b); els[name][it.key] = b;
+      bindButton(b, name, it.key);
     });
-    $('restCount').textContent = samples[REST].length;
-    $('restBtn').classList.toggle('on', capturingKey === REST);
+    const n = makeNone();
+    wrap.appendChild(n); els[name][NONE] = n;
+    bindButton(n, name, NONE);
+  });
+
+  function render() {
+    Object.entries(MODELS).forEach(([name, m]) => {
+      m.items.forEach(it => {
+        const b = els[name][it.key];
+        const sub = b.querySelector('.sub');
+        const count = m.samples[it.key].length;
+        if (mode === 'train') sub.textContent = count;
+        else sub.innerHTML = it.fingers ? '<span class="dot"></span>'.repeat(it.fingers) : '<span class="fist"></span>';
+        const isNow = name === 'chord' ? chord === it.key : pattern === it.key;
+        b.classList.toggle('has', count > 0);
+        b.classList.toggle('on', mode === 'train' ? (capture && capture.model === name && capture.key === it.key) : isNow);
+      });
+      const nb = els[name][NONE];
+      nb.querySelector('.count').textContent = m.samples[NONE].length;
+      nb.classList.toggle('has', m.samples[NONE].length > 0);
+      nb.classList.toggle('on', !!(capture && capture.model === name && capture.key === NONE));
+    });
+    document.body.classList.toggle('cap-left', !!(capture && capture.model === 'chord'));
+    document.body.classList.toggle('cap-right', !!(capture && capture.model === 'stroke'));
+    renderRhythm();
   }
 
-  // ===================== 버튼 동작 =====================
-  function bindKey(el, key) {
+  let shownStep = -1;
+  function renderRhythm() {
+    const steps = pattern ? STROKES.find(s => s.key === pattern).steps : [0,0,0,0,0,0,0,0];
+    const box = $('rhythm');
+    if (box.children.length !== 8) box.innerHTML = '<span></span>'.repeat(8);
+    [...box.children].forEach((s, i) => {
+      s.textContent = steps[i] === 'D' ? '↓' : steps[i] === 'U' ? '↑' : '·';
+      s.classList.toggle('now', i === shownStep && !!steps[i]);
+    });
+  }
+
+  // =====================================================
+  //  버튼 동작
+  // =====================================================
+  function bindButton(el, modelName, key) {
     const start = e => {
       if (e.target.classList && e.target.classList.contains('clear')) return;
       e.preventDefault();
       ensureAudio();
-      if (mode === 'train') startCapture(key);
-      else if (key !== REST) playNote(KEYS.find(k => k.key === key).freq);
+      if (mode === 'train') startCapture(modelName, key);
+      else if (key !== NONE) applyResult(modelName, key);   // 연주 모드에서는 눌러서도 바꿀 수 있음
     };
-    const stop = () => { if (capturingKey === key) stopCapture(); };
+    const stop = () => { if (capture && capture.model === modelName && capture.key === key) stopCapture(); };
     el.addEventListener('pointerdown', start);
     el.addEventListener('pointerup', stop);
     el.addEventListener('pointerleave', stop);
     el.addEventListener('pointercancel', stop);
     el.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) start(e); });
     el.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') stop(); });
-    const clear = el.querySelector('.clear');
-    if (clear) clear.addEventListener('pointerdown', e => {
+    el.querySelector('.clear').addEventListener('pointerdown', e => {
       e.stopPropagation(); e.preventDefault();
-      samples[key] = [];
-      toast('지웠어요');
-      renderKeys();
+      MODELS[modelName].samples[key] = [];
+      toast('지웠어요'); render();
     });
   }
 
-  function startCapture(key) {
+  // =====================================================
+  //  사진 찍기 (왼손 = 화면 왼쪽 반, 오른손 = 화면 오른쪽 반)
+  // =====================================================
+  // 카메라 원본은 거울 반전 전이라, 화면 왼쪽 = 원본의 오른쪽 반입니다.
+  function halfFeature(side) {
+    return tf.tidy(() => {
+      const img = tf.browser.fromPixels(video);
+      const [h, w] = img.shape;
+      const half = Math.floor(w / 2);
+      const crop = side === 'left'
+        ? img.slice([0, w - half, 0], [h, half, 3])
+        : img.slice([0, 0, 0], [h, half, 3]);
+      return net.infer(crop, true);
+    });
+  }
+
+  function startCapture(modelName, key) {
     if (!net) { toast('아직 준비 중이에요'); return; }
     stopCapture();
-    capturingKey = key; selectedKey = key;
-    document.body.classList.add('capturing');
+    capture = { model: modelName, key };
     grab();
     captureTimer = setInterval(grab, CAPTURE_MS);
-    renderKeys();
+    render();
   }
   function stopCapture() {
     clearInterval(captureTimer); captureTimer = null;
-    capturingKey = null;
-    document.body.classList.remove('capturing');
-    renderKeys();
+    capture = null; render();
   }
   function grab() {
-    if (!capturingKey || video.readyState < 2) return;
-    const feat = tf.tidy(() => net.infer(video, true));
-    samples[capturingKey].push(feat.dataSync().slice());
+    if (!capture || video.readyState < 2) return;
+    if (!shapeAllowed(capture.key)) return;      // 막힌 손 모양이면 이 사진은 버림
+    const m = MODELS[capture.model];
+    const feat = halfFeature(m.side);
+    m.samples[capture.key].push(feat.dataSync().slice());
     feat.dispose();
-    renderKeys();
+    render();
   }
 
-  // ===================== 학습 =====================
-  function totalSamples() { return Object.values(samples).reduce((s, a) => s + a.length, 0); }
+  // =====================================================
+  //  학습
+  // =====================================================
+  const countOf = m => Object.values(m.samples).reduce((s, a) => s + a.length, 0);
+  const totalSamples = () => countOf(MODELS.chord) + countOf(MODELS.stroke);
 
-  function fit() {
-    const filled = Object.keys(samples).filter(k => samples[k].length > 0);
-    if (filled.length < 2) { toast('클래스 2개 이상 찍어 주세요'); return false; }
-    if (knn) knn.clearAllClasses(); else knn = knnClassifier.create();
-    filled.forEach(k => samples[k].forEach(arr => {
-      const t = tf.tensor(arr);
-      knn.addExample(t, k);
-      t.dispose();
+  function fitModel(m) {
+    const filled = Object.keys(m.samples).filter(k => m.samples[k].length > 0);
+    if (filled.length < 2) return false;
+    if (m.knn) m.knn.clearAllClasses(); else m.knn = knnClassifier.create();
+    filled.forEach(k => m.samples[k].forEach(arr => {
+      const t = tf.tensor(arr); m.knn.addExample(t, k); t.dispose();
     }));
-    trainedCount = totalSamples();
-    const missingRest = samples[REST].length === 0;
-    toast(missingRest ? '학습 완료 · 쉼도 찍으면 더 좋아요' : '학습 완료 · 사진 ' + trainedCount + '장');
+    m.trained = countOf(m);
+    m.classes = filled.length;
     return true;
   }
+  function fit() {
+    const okC = fitModel(MODELS.chord);
+    const okS = fitModel(MODELS.stroke);
+    if (!okC || !okS) {
+      toast(!okC && !okS ? '코드·스트로크 모두 2개 이상 찍어 주세요'
+          : !okC ? '왼손 코드를 2개 이상 찍어 주세요' : '오른손 스트로크를 2개 이상 찍어 주세요');
+      return false;
+    }
+    const noNone = !MODELS.chord.samples[NONE].length || !MODELS.stroke.samples[NONE].length;
+    toast(noNone ? '학습 완료 · 손 없음도 찍으면 더 좋아요' : '학습 완료 · 사진 ' + totalSamples() + '장');
+    return true;
+  }
+  const isStale = () => Object.values(MODELS).some(m => !m.knn || m.trained !== countOf(m));
 
-  // ===================== 모드 =====================
+  // =====================================================
+  //  모드
+  // =====================================================
   function setMode(m) {
     if (m === 'play') {
       if (!net) { toast('아직 준비 중이에요'); return; }
-      if (!knn || trainedCount !== totalSamples()) { if (!fit()) return; }
+      if (isStale() && !fit()) return;
     }
     stopCapture();
     mode = m;
@@ -371,73 +508,268 @@
     document.body.classList.toggle('play', m === 'play');
     $('trainTab').setAttribute('aria-pressed', m === 'train');
     $('playTab').setAttribute('aria-pressed', m === 'play');
-    current = null; candidate = null; streak = 0;
+    Object.values(MODELS).forEach(x => { x.candidate = null; x.streak = 0; });
     clearInterval(predictTimer);
-    if (m === 'play') predictTimer = setInterval(predict, PREDICT_MS);
-    renderKeys();
+    if (m === 'play') {
+      chord = 'C'; pattern = null;
+      predictTimer = setInterval(predict, PREDICT_MS);
+      startScheduler();
+    } else {
+      stopScheduler();
+    }
+    render();
   }
   $('trainTab').addEventListener('click', () => setMode('train'));
   $('playTab').addEventListener('click', () => { ensureAudio(); setMode('play'); });
   $('fitBtn').addEventListener('click', () => { ensureAudio(); if (fit()) setMode('play'); });
 
-  // ===================== 판별 =====================
+  // =====================================================
+  //  판별 → 코드·패턴 바꾸기
+  // =====================================================
+  function applyResult(modelName, key) {
+    if (modelName === 'chord') {
+      if (chord === key) return;
+      chord = key;
+      if (pattern === 'ONE') strumNow = true;
+    } else {
+      if (pattern === key) return;
+      pattern = key;
+      if (key === 'ONE') strumNow = true;
+    }
+    render();
+  }
+
   let predicting = false;
   async function predict() {
-    if (predicting || mode !== 'play' || !knn || video.readyState < 2) return;
+    if (predicting || mode !== 'play' || video.readyState < 2) return;
     predicting = true;
     try {
-      const feat = tf.tidy(() => net.infer(video, true));
-      const k = Math.max(1, Math.min(10, Math.floor(trainedCount / 9)));
-      const res = await knn.predictClass(feat, k);
-      feat.dispose();
-      const label = res.label;
-      const conf = res.confidences[label] || 0;
-      if (label === candidate) streak++; else { candidate = label; streak = 1; }
-      if (streak >= STABLE_FRAMES && conf >= MIN_CONFIDENCE && label !== current) {
-        current = label;
-        if (label !== REST) {
-          const k2 = KEYS.find(x => x.key === label);
-          if (k2) playNote(k2.freq);
-        }
-        renderKeys();
+      for (const [name, m] of Object.entries(MODELS)) {
+        if (!m.knn) continue;
+        const feat = halfFeature(m.side);
+        const k = Math.max(1, Math.min(10, Math.floor(m.trained / m.classes)));
+        const res = await m.knn.predictClass(feat, k);
+        feat.dispose();
+        const conf = res.confidences[res.label] || 0;
+        if (res.label === m.candidate) m.streak++; else { m.candidate = res.label; m.streak = 1; }
+        // '손 없음'이면 아무것도 바꾸지 않고 직전 상태를 유지합니다.
+        if (m.streak >= STABLE_FRAMES && conf >= MIN_CONFIDENCE && res.label !== NONE) applyResult(name, res.label);
       }
     } finally { predicting = false; }
   }
 
-  // ===================== 소리 =====================
+  // =====================================================
+  //  소리: 줄 튕기는 소리 합성 (Karplus-Strong)
+  // =====================================================
+  let audio = null, master = null, recDest = null, micGain = null;
+  const bufCache = {};
+  const ringing = [];              // 줄마다 울리고 있는 소리
+
   function ensureAudio() {
-    if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
+    if (!audio) {
+      audio = new (window.AudioContext || window.webkitAudioContext)();
+      const comp = audio.createDynamicsCompressor();
+      comp.threshold.value = -14; comp.ratio.value = 3;
+      const tone = audio.createBiquadFilter();
+      tone.type = 'lowpass'; tone.frequency.value = 4200;
+      master = audio.createGain(); master.gain.value = 0.9;
+      master.connect(tone).connect(comp);
+      comp.connect(audio.destination);
+      recDest = audio.createMediaStreamDestination();
+      comp.connect(recDest);
+      micGain = audio.createGain(); micGain.gain.value = 0;
+      micGain.connect(recDest);          // 마이크는 녹화에만 들어가고 스피커로는 안 나옵니다
+      CHORDS.forEach(c => c.notes.forEach(n => n && stringBuffer(n)));
+    }
     if (audio.state === 'suspended') audio.resume();
   }
-  function playNote(freq) {
-    if (!audio) return;
-    const t = audio.currentTime;
-    const out = audio.createGain();
-    out.gain.setValueAtTime(0.0001, t);
-    out.gain.exponentialRampToValueAtTime(0.35, t + 0.01);
-    out.gain.exponentialRampToValueAtTime(0.0001, t + 1.4);
-    out.connect(audio.destination);
-    [[1, 'triangle', 1], [2, 'sine', 0.35], [3, 'sine', 0.12]].forEach(([mul, type, g]) => {
-      const o = audio.createOscillator();
-      const og = audio.createGain();
-      o.type = type; o.frequency.value = freq * mul;
-      og.gain.value = g;
-      o.connect(og).connect(out);
-      o.start(t); o.stop(t + 1.5);
+
+  function stringBuffer(midi) {
+    if (bufCache[midi]) return bufCache[midi];
+    const sr = audio.sampleRate;
+    const f = 440 * Math.pow(2, (midi - 69) / 12);
+    const N = Math.max(2, Math.round(sr / f));
+    const len = Math.floor(sr * 3.2);
+    const data = new Float32Array(len);
+    let prev = 0;
+    for (let i = 0; i < N; i++) {           // 부드러운 잡음으로 시작
+      const r = Math.random() * 2 - 1;
+      prev = prev * 0.45 + r * 0.55;
+      data[i] = prev;
+    }
+    const decay = 0.9965 - (midi - 40) * 0.00004;
+    for (let i = N; i < len; i++) {
+      data[i] = decay * 0.5 * (data[i - N] + data[i - N + 1]);
+    }
+    let peak = 0; for (let i = 0; i < N * 4; i++) peak = Math.max(peak, Math.abs(data[i]));
+    for (let i = 0; i < len; i++) data[i] /= peak || 1;
+    const buf = audio.createBuffer(1, len, sr);
+    buf.copyToChannel(data, 0);
+    bufCache[midi] = { buf, rate: f / (sr / N) };
+    return bufCache[midi];
+  }
+
+  function pluck(stringIdx, midi, t, vel) {
+    const prev = ringing[stringIdx];
+    if (prev) { prev.g.gain.setTargetAtTime(0, t, 0.012); prev.src.stop(t + 0.15); }
+    const { buf, rate } = stringBuffer(midi);
+    const src = audio.createBufferSource();
+    src.buffer = buf; src.playbackRate.value = rate;
+    const g = audio.createGain(); g.gain.value = vel * 0.22;
+    src.connect(g).connect(master);
+    src.start(t);
+    ringing[stringIdx] = { src, g };
+  }
+
+  function strum(dir, t) {
+    const notes = CHORDS.find(c => c.key === chord).notes;
+    let idx = notes.map((n, i) => n ? i : -1).filter(i => i >= 0);
+    if (dir === 'U') idx = idx.filter(i => i >= 2).reverse();     // 업은 높은 줄 위주로
+    const gap = dir === 'D' ? 0.013 : 0.010;
+    const vel = dir === 'D' ? 1 : 0.7;
+    idx.forEach((s, k) => pluck(s, notes[s], t + k * gap, vel * (0.9 + Math.random() * 0.2)));
+  }
+
+  function muteAll(t) {
+    ringing.forEach((r, i) => {
+      if (!r) return;
+      r.g.gain.setTargetAtTime(0, t, 0.03); r.src.stop(t + 0.3);
+      ringing[i] = null;
     });
   }
 
-  // ===================== 저장 / 불러오기 / 초기화 =====================
+  // =====================================================
+  //  박자 맞춰 치기 (코드·패턴은 다음 칸에서 바뀜)
+  // =====================================================
+  let schedTimer = null, nextTime = 0, stepIdx = 0, rafId = null;
+  const stepQueue = [];
+  const stepDur = () => 60 / bpm / 2;
+
+  function startScheduler() {
+    ensureAudio();
+    stopScheduler();
+    nextTime = audio.currentTime + 0.06; stepIdx = 0;
+    schedTimer = setInterval(schedule, 25);
+    rafId = requestAnimationFrame(tick);
+  }
+  function stopScheduler() {
+    clearInterval(schedTimer); schedTimer = null;
+    cancelAnimationFrame(rafId); rafId = null;
+    stepQueue.length = 0; shownStep = -1;
+    if (audio) muteAll(audio.currentTime);
+  }
+  function schedule() {
+    while (nextTime < audio.currentTime + 0.12) {
+      playStep(stepIdx, nextTime);
+      stepQueue.push({ s: stepIdx, t: nextTime });
+      nextTime += stepDur();
+      stepIdx = (stepIdx + 1) % 8;
+    }
+  }
+  function playStep(s, t) {
+    if (!pattern) return;
+    if (pattern === 'STOP') { muteAll(t); strumNow = false; return; }
+    let dir = STROKES.find(x => x.key === pattern).steps[s];
+    if (strumNow) { dir = dir || 'D'; strumNow = false; }
+    if (dir) strum(dir, t);
+  }
+  function tick() {
+    while (stepQueue.length && stepQueue[0].t <= audio.currentTime) shownStep = stepQueue.shift().s;
+    renderRhythm();
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function setBpm(v) {
+    bpm = Math.max(BPM_MIN, Math.min(BPM_MAX, v));
+    $('bpmOut').innerHTML = bpm + '<small>BPM</small>';
+  }
+  $('bpmDown').addEventListener('click', () => setBpm(bpm - BPM_STEP));
+  $('bpmUp').addEventListener('click', () => setBpm(bpm + BPM_STEP));
+
+  // =====================================================
+  //  화면 녹화 + 녹음
+  // =====================================================
+  let recorder = null, recChunks = [], recStart = 0, recTimer = null, displayStream = null;
+  let micStream = null, micSrc = null;
+
+  $('recBtn').addEventListener('click', async () => {
+    if (recorder) { recorder.stop(); return; }
+    if (!navigator.mediaDevices.getDisplayMedia || !window.MediaRecorder) { toast('이 브라우저는 화면 녹화를 지원하지 않아요'); return; }
+    ensureAudio();
+    try {
+      displayStream = await navigator.mediaDevices.getDisplayMedia({
+        video: { frameRate: 30 }, audio: false,
+        preferCurrentTab: true, selfBrowserSurface: 'include', surfaceSwitching: 'exclude',
+      });
+    } catch { toast('녹화를 시작하지 않았어요'); return; }
+    const stream = new MediaStream([...displayStream.getVideoTracks(), ...recDest.stream.getAudioTracks()]);
+    const types = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1,opus', 'video/webm;codecs=vp9,opus', 'video/mp4', 'video/webm'];
+    const mime = types.find(t => MediaRecorder.isTypeSupported(t));
+    try {
+      recorder = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 5e6 } : undefined);
+    } catch {
+      recorder = new MediaRecorder(stream);
+    }
+    recChunks = [];
+    recorder.ondataavailable = e => { if (e.data && e.data.size) recChunks.push(e.data); };
+    recorder.onstop = () => {
+      const type = recorder.mimeType || mime || 'video/webm';
+      const ext = type.includes('mp4') ? 'mp4' : 'webm';
+      download(new Blob(recChunks, { type }), '손가락기타-' + stamp() + '.' + ext);
+      displayStream.getTracks().forEach(t => t.stop());
+      recorder = null; clearInterval(recTimer);
+      $('recBtn').classList.remove('recording'); $('recLabel').textContent = '녹화';
+      toast('녹화 파일을 저장했어요');
+    };
+    displayStream.getVideoTracks()[0].addEventListener('ended', () => { if (recorder && recorder.state !== 'inactive') recorder.stop(); });
+    recorder.start(1000);
+    recStart = Date.now();
+    $('recBtn').classList.add('recording');
+    const upd = () => {
+      const s = Math.floor((Date.now() - recStart) / 1000);
+      $('recLabel').textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+    };
+    upd(); recTimer = setInterval(upd, 500);
+  });
+
+  $('micBtn').addEventListener('click', async () => {
+    ensureAudio();
+    if (micStream) {
+      micGain.gain.value = 0;
+      if (micSrc) micSrc.disconnect();
+      micStream.getTracks().forEach(t => t.stop());
+      micStream = null; micSrc = null;
+      $('micBtn').setAttribute('aria-pressed', 'false');
+      toast('마이크를 껐어요');
+      return;
+    }
+    try {
+      micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      micSrc = audio.createMediaStreamSource(micStream);
+      micSrc.connect(micGain); micGain.gain.value = 1;
+      $('micBtn').setAttribute('aria-pressed', 'true');
+      toast('마이크 소리도 함께 녹음돼요');
+    } catch { micStream = null; toast('마이크를 쓸 수 없어요'); }
+  });
+
+  // =====================================================
+  //  저장 / 불러오기 / 초기화
+  // =====================================================
+  function download(blob, name) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+  function stamp() {
+    const d = new Date(), p = n => String(n).padStart(2, '0');
+    return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes());
+  }
   $('saveBtn').addEventListener('click', () => {
     if (totalSamples() === 0) { toast('저장할 사진이 없어요'); return; }
-    const data = {};
-    Object.keys(samples).forEach(k => data[k] = samples[k].map(a => Array.from(a, v => Math.round(v * 1e4) / 1e4)));
-    const blob = new Blob([JSON.stringify({ app: 'finger-orchestra', v: 1, data })], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = '손가락오케스트라-모델.json';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    const pack = m => Object.fromEntries(Object.entries(m.samples).map(([k, list]) => [k, list.map(a => Array.from(a, v => Math.round(v * 1e4) / 1e4))]));
+    const json = JSON.stringify({ app: 'finger-guitar', v: 1, chord: pack(MODELS.chord), stroke: pack(MODELS.stroke) });
+    download(new Blob([json], { type: 'application/json' }), '손가락기타-모델.json');
   });
   $('loadBtn').addEventListener('click', () => $('fileInput').click());
   $('fileInput').addEventListener('change', async e => {
@@ -445,48 +777,153 @@
     if (!f) return;
     try {
       const json = JSON.parse(await f.text());
-      if (json.app !== 'finger-orchestra') throw new Error();
-      Object.keys(samples).forEach(k => samples[k] = (json.data[k] || []).map(a => Float32Array.from(a)));
-      knn = null; trainedCount = 0;
+      if (json.app !== 'finger-guitar') throw new Error();
+      ['chord', 'stroke'].forEach(name => {
+        const m = MODELS[name];
+        Object.keys(m.samples).forEach(k => m.samples[k] = ((json[name] || {})[k] || []).map(a => Float32Array.from(a)));
+        m.knn = null; m.trained = 0;
+      });
       setMode('train');
       toast('불러왔어요 · 사진 ' + totalSamples() + '장');
     } catch { toast('이 파일은 열 수 없어요'); }
   });
   $('resetBtn').addEventListener('click', () => {
     if (!confirm('찍은 사진을 모두 지울까요?')) return;
-    Object.keys(samples).forEach(k => samples[k] = []);
-    if (knn) knn.clearAllClasses();
-    knn = null; trainedCount = 0;
+    Object.values(MODELS).forEach(m => {
+      Object.keys(m.samples).forEach(k => m.samples[k] = []);
+      if (m.knn) m.knn.clearAllClasses();
+      m.knn = null; m.trained = 0;
+    });
     setMode('train');
   });
 
-  // ===================== 알림 =====================
+  // =====================================================
+  //  알림
+  // =====================================================
   let toastTimer;
   function toast(msg) {
     const el = $('toast');
     el.textContent = msg; el.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove('show'), 2000);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
   }
 
-  // ===================== 시작 =====================
+  // =====================================================
+  //  손 관절 인식 (MediaPipe Hand Landmarker)
+  //  - 관절을 화면에 실시간으로 그림
+  //  - 촬영할 때 막힌 손 모양이면 사진을 저장하지 않음
+  // =====================================================
+  const MP_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0';
+  const HAND_MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+
+  // 학습을 막을 손 모양. 엄지는 판단에서 뺍니다.
+  // 필요하면 같은 형식으로 더 추가하세요. (f = 손가락이 펴졌는지: index, middle, ring, pinky)
+  const BLOCKED_SHAPES = [
+    { name: '가운뎃손가락', test: f => f.middle && !f.index && !f.ring && !f.pinky },
+  ];
+
+  let handLm = null, handFailed = false, lastHandTs = -1, lastHands = [];
+  const showJoints = true;   // 관절 표시는 항상 켜 둠
+  let connections = [];
+  const overlay = $('overlay'), octx = overlay.getContext('2d');
+
+  async function loadHands() {
+    try {
+      const vision = await import(MP_URL + '/vision_bundle.mjs');
+      const files = await vision.FilesetResolver.forVisionTasks(MP_URL + '/wasm');
+      const opts = delegate => ({ baseOptions: { modelAssetPath: HAND_MODEL_URL, delegate }, runningMode: 'VIDEO', numHands: 2 });
+      try { handLm = await vision.HandLandmarker.createFromOptions(files, opts('GPU')); }
+      catch { handLm = await vision.HandLandmarker.createFromOptions(files, opts('CPU')); }
+      connections = vision.HandLandmarker.HAND_CONNECTIONS;
+      requestAnimationFrame(jointLoop);
+    } catch (e) {
+      handFailed = true;
+      console.warn('손 관절 인식을 불러오지 못했어요', e);
+    }
+  }
+
+  function detectHands() {
+    if (!handLm || video.readyState < 2) return lastHands;
+    const ts = performance.now();
+    if (ts - lastHandTs < 30) return lastHands;     // 너무 자주 돌리지 않기
+    lastHandTs = ts;
+    try { lastHands = handLm.detectForVideo(video, ts).landmarks || []; } catch { lastHands = []; }
+    return lastHands;
+  }
+
+  function fingersOf(lm) {
+    const ar = (video.videoWidth || 4) / (video.videoHeight || 3);
+    const d = (a, b) => Math.hypot((a.x - b.x) * ar, a.y - b.y);
+    // 손목에서 손가락 끝까지가, 손목에서 둘째 마디까지보다 충분히 멀면 '펴짐'
+    const open = (tip, pip) => d(lm[0], lm[tip]) > d(lm[0], lm[pip]) * 1.2;
+    return { index: open(8, 6), middle: open(12, 10), ring: open(16, 14), pinky: open(20, 18) };
+  }
+  const isBlocked = lm => { const f = fingersOf(lm); return BLOCKED_SHAPES.some(s => s.test(f)); };
+
+  let warnAt = 0;
+  function warn(msg) { const now = Date.now(); if (now - warnAt > 1500) { warnAt = now; toast(msg); } }
+
+  function shapeAllowed(key) {
+    if (handFailed) return true;                         // 관절 모델을 못 불러오면 검사 없이 진행
+    if (!handLm) { warn('손 인식 준비 중이에요'); return false; }
+    const list = detectHands();
+    if (list.some(isBlocked)) { warn('이 모양은 학습할 수 없어요'); return false; }
+    if (key !== NONE && list.length === 0) { warn('손이 잘 보이게 해 주세요'); return false; }
+    return true;
+  }
+
+  function drawHands(list) {
+    const w = video.videoWidth, h = video.videoHeight;
+    if (!w) return;
+    if (overlay.width !== w || overlay.height !== h) { overlay.width = w; overlay.height = h; }
+    octx.clearRect(0, 0, w, h);
+    list.forEach(lm => {
+      octx.lineCap = 'round';
+      octx.strokeStyle = 'rgba(255,255,255,0.92)';
+      octx.lineWidth = Math.max(2, w / 200);
+      octx.beginPath();
+      connections.forEach(c => {
+        octx.moveTo(lm[c.start].x * w, lm[c.start].y * h);
+        octx.lineTo(lm[c.end].x * w, lm[c.end].y * h);
+      });
+      octx.stroke();
+      lm.forEach((p, i) => {
+        const tip = i === 4 || i === 8 || i === 12 || i === 16 || i === 20;
+        octx.beginPath();
+        octx.arc(p.x * w, p.y * h, tip ? w / 100 : w / 150, 0, Math.PI * 2);
+        octx.fillStyle = '#1B1F23'; octx.fill();
+        octx.lineWidth = 1.5; octx.strokeStyle = '#FFFFFF'; octx.stroke();
+      });
+    });
+  }
+
+  function jointLoop() {
+    if (showJoints) drawHands(detectHands());
+    requestAnimationFrame(jointLoop);
+  }
+
+
+  // =====================================================
+  //  시작
+  // =====================================================
   async function init() {
-    renderKeys();
+    render();
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: 'user' }, audio: false });
       video.srcObject = stream; bgVideo.srcObject = stream;
       await video.play(); bgVideo.play();
       $('stage').classList.add('live');
       statusEl.textContent = 'AI 불러오는 중…';
-    } catch (err) {
+    } catch {
       statusEl.textContent = '카메라를 쓸 수 없어요\n주소창의 카메라 권한을 허용해 주세요';
       return;
     }
+    loadHands();
     try {
       net = await mobilenet.load({ version: 2, alpha: 1.0 });
-      tf.tidy(() => net.infer(video, true)); // 첫 실행 준비
+      halfFeature('left').dispose();   // 첫 실행 준비
       statusEl.textContent = '';
-    } catch (err) {
+    } catch {
       statusEl.textContent = 'AI를 불러오지 못했어요\n인터넷 연결을 확인해 주세요';
     }
   }
