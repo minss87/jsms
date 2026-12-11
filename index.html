@@ -149,6 +149,7 @@
   .key .main { font-size: 24px; font-weight: 700; line-height: 1; }
   .key .main.word { font-size: 16px; }
   .key .main.mid { font-size: 20px; }
+  .key .main.tiny { font-size: 13px; letter-spacing: -0.03em; }
   .side.left[data-count="5"] .key, .side.left[data-count="6"] .key { width: 72px; height: 72px; }
   .side.left[data-count="5"] .thumb, .side.left[data-count="6"] .thumb { width: 52px; height: 52px; border-radius: 14px; }
   .side.left[data-count="7"], .side.left[data-count="8"] { gap: 10px; translate: 0 -52%; }
@@ -422,7 +423,8 @@
   // 한 마디 = 8칸(8분음표). D = 다운(↓), U = 업(↑), 0 = 쉼
   const STROKES = [
     { key: 'ONE',     label: '길게',   fingers: 1, steps: ['D',0,0,0,0,0,0,0] },
-    { key: 'EIGHT',   label: '8비트',  fingers: 2, steps: ['D','U','D','U','D','U','D','U'] },
+    // 아르페지오: 줄을 하나씩 뜯기. 0 = 베이스(가장 낮은 음), 1·2·3 = 위쪽 세 음 (낮은 것부터)
+    { key: 'ARP',     label: '아르페지오', fingers: 2, steps: ['P0','P1','P2','P3','P2','P1','P2','P3'] },
     { key: 'CALYPSO', label: '칼립소', fingers: 3, steps: ['D',0,'D','U',0,'U','D','U'] },
     { key: 'STOP',    label: '멈춤',   fingers: 0, steps: [0,0,0,0,0,0,0,0] },
   ];
@@ -466,7 +468,7 @@
     const hand = modelName === 'chord' ? '왼손 ' : '오른손 ';
     const shape = item.fingers ? '손가락 ' + item.fingers + '개' : item.fingers === 0 ? '주먹' : '자유 모양';
     b.setAttribute('aria-label', hand + shape + ', ' + item.label);
-    const size = modelName === 'stroke' || item.label.length > 3 ? ' word' : item.label.length > 2 ? ' mid' : '';
+    const size = item.label.length >= 5 ? ' tiny' : modelName === 'stroke' || item.label.length > 3 ? ' word' : item.label.length > 2 ? ' mid' : '';
     b.innerHTML = '<span class="main' + size + '">' + item.label + '</span>'
       + '<span class="sub"></span><span class="clear" aria-hidden="true" title="이 클래스 사진 지우기">×</span>'
       + '<img class="thumb" alt="' + item.label + ' 손 모양" hidden>';
@@ -534,7 +536,7 @@
     const box = $('rhythm');
     if (box.children.length !== 8) box.innerHTML = '<span></span>'.repeat(8);
     [...box.children].forEach((s, i) => {
-      s.textContent = steps[i] === 'D' ? '↓' : steps[i] === 'U' ? '↑' : '·';
+      s.textContent = steps[i] === 'D' ? '↓' : steps[i] === 'U' ? '↑' : steps[i] ? '♪' : '·';
       s.classList.toggle('now', i === shownStep && !!steps[i]);
     });
   }
@@ -1012,6 +1014,20 @@
     });
   }
 
+  // ---------- 아르페지오: 한 음씩 ----------
+  function pick(n, t) {
+    const notes = voicingFor(instrument, chord);
+    const idx = notes.map((m, i) => m ? i : -1).filter(i => i >= 0).sort((a, b) => notes[a] - notes[b]);
+    const top = idx.slice(-3);                                   // 위쪽 세 음
+    const s = n === 0 ? idx[0] : top[Math.min(n - 1, top.length - 1)];
+    const boost = { guitar: 1.6, uke: 1.6, chip: 1.7, piano: 1.2 }[instrument] || 1;   // 한 음이라 화음보다 작게 들려서 키움
+    const m = notes[s], step = stepDur(), vel = (n === 0 ? 1 : 0.8) * boost;
+    if (KS[instrument]) pluck(s, m, t, vel);
+    else if (instrument === 'piano') pianoNote(s, m, t, vel);
+    else if (instrument === 'synth') padNote(s, m, t, vel * 0.8, step * 4);
+    else chipNote(s, m, t, vel, step * 0.9);
+  }
+
   function muteAll(t) {
     voices.forEach((v, i) => { if (v) stopSlot(i, t, 0.03); });
   }
@@ -1061,7 +1077,9 @@
     if (pattern === 'STOP') { muteAll(t); strumNow = false; return; }
     let dir = STROKES.find(x => x.key === pattern).steps[s];
     if (strumNow) { dir = dir || 'D'; strumNow = false; }
-    if (dir) strum(dir, t);
+    if (!dir) return;
+    if (dir[0] === 'P') pick(+dir[1], t);
+    else strum(dir, t);
   }
   function tick() {
     while (stepQueue.length && stepQueue[0].t <= audio.currentTime) shownStep = stepQueue.shift().s;
@@ -1170,6 +1188,8 @@
       const json = JSON.parse(await f.text());
       if (json.app !== 'finger-guitar' || json.v !== 2) throw new Error();
       MODELS.chord.samples = {}; thumbs.chord = {};
+      if (json.stroke && json.stroke.EIGHT && !json.stroke.ARP) json.stroke.ARP = json.stroke.EIGHT;
+      if (json.thumbs && json.thumbs.stroke && json.thumbs.stroke.EIGHT) json.thumbs.stroke.ARP = json.thumbs.stroke.EIGHT;
       setChordList(json.chordList || START_CHORDS.concat(json.chords || []));
       ['chord', 'stroke'].forEach(name => {
         const m = MODELS[name];
