@@ -317,9 +317,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.1/dist/mobilenet.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/knn-classifier@1.2.6/dist/knn-classifier.min.js"></script>
   <script>
   // =====================================================
   //  설정: 코드·패턴·빠르기는 여기서 바꿀 수 있습니다.
@@ -342,7 +339,7 @@
   let bpm = 90;
   const BPM_MIN = 60, BPM_MAX = 140, BPM_STEP = 5;
   const CAPTURE_MS = 120;      // 꾹 누르고 있을 때 사진 찍는 간격
-  const PREDICT_MS = 90;       // 연주 모드에서 판별하는 간격
+  const PREDICT_MS = 50;       // 연주 모드에서 판별하는 간격
   const STABLE_FRAMES = 2;     // 같은 결과가 몇 번 이어져야 바꿀지
   const MIN_CONFIDENCE = 0.7;
 
@@ -350,14 +347,13 @@
   //  상태
   // =====================================================
   const MODELS = {
-    chord:  { side: 'left',  items: CHORDS,  samples: {}, knn: null, trained: 0, candidate: null, streak: 0 },
-    stroke: { side: 'right', items: STROKES, samples: {}, knn: null, trained: 0, candidate: null, streak: 0 },
+    chord:  { side: 'left',  items: CHORDS,  samples: {}, ready: false, trained: 0, candidate: null, streak: 0 },
+    stroke: { side: 'right', items: STROKES, samples: {}, ready: false, trained: 0, candidate: null, streak: 0 },
   };
   Object.values(MODELS).forEach(m => {
     m.items.forEach(it => m.samples[it.key] = []);
     m.samples[NONE] = [];
   });
-  let net = null;
   let mode = 'train';
   let capture = null;            // { model, key }
   let captureTimer = null;
@@ -496,20 +492,28 @@
     return thumbCanvas.toDataURL('image/jpeg', 0.8);
   }
 
-  function halfFeature(side) {
-    return tf.tidy(() => {
-      const img = tf.browser.fromPixels(video);
-      const [h, w] = img.shape;
-      const half = Math.floor(w / 2);
-      const crop = side === 'left'
-        ? img.slice([0, w - half, 0], [h, half, 3])
-        : img.slice([0, 0, 0], [h, half, 3]);
-      return net.infer(crop, true);
+  // 학습에 쓰는 특징값: 그 쪽 반에 있는 손의 관절 21개 위치
+  // (손목 기준, 손 크기로 나눠서 손 위치·거리가 달라도 같은 모양이면 비슷한 값이 됨)
+  const FEAT_LEN = 63;
+  function handOnSide(side, list) {
+    // 카메라 원본은 거울 반전 전이라, 화면 왼쪽 = 원본의 오른쪽 반
+    return (list || []).find(lm => side === 'left' ? lm[9].x >= 0.5 : lm[9].x < 0.5);
+  }
+  function handFeature(lm) {
+    const ar = (video.videoWidth || 4) / (video.videoHeight || 3);
+    const o = lm[0];
+    const s = Math.hypot((lm[9].x - o.x) * ar, lm[9].y - o.y) || 1;
+    const out = new Float32Array(FEAT_LEN);
+    lm.forEach((p, i) => {
+      out[i * 3] = (p.x - o.x) * ar / s;
+      out[i * 3 + 1] = (p.y - o.y) / s;
+      out[i * 3 + 2] = (p.z - o.z) / s * 0.5;
     });
+    return out;
   }
 
   function startCapture(modelName, key) {
-    if (!net) { toast('아직 준비 중이에요'); return; }
+    if (!handLm) { toast('아직 준비 중이에요'); return; }
     stopCapture();
     capture = { model: modelName, key };
     grab();
@@ -524,10 +528,18 @@
     if (!capture || video.readyState < 2) return;
     if (!shapeAllowed(capture.key)) return;      // 막힌 손 모양이면 이 사진은 버림
     const m = MODELS[capture.model];
-    const feat = halfFeature(m.side);
-    m.samples[capture.key].push(feat.dataSync().slice());
-    if (m.samples[capture.key].length === 1 && capture.key !== NONE) thumbs[capture.model][capture.key] = makeThumb(m.side);
-    feat.dispose();
+    let feat;
+    if (capture.key === NONE) feat = new Float32Array(FEAT_LEN);
+    else {
+      const lm = handOnSide(m.side, lastHands);
+      if (!lm) { warn(m.side === 'left' ? '왼손이 화면 왼쪽에 잘 보이게 해 주세요' : '오른손이 화면 오른쪽에 잘 보이게 해 주세요'); return; }
+      feat = handFeature(lm);
+    }
+    m.samples[capture.key].push(feat);
+    // 메모 사진이 아직 없으면 지금 사진으로 만듦 (예전 파일을 불러온 경우에도 다음 촬영 때 생김)
+    if (capture.key !== NONE && !thumbs[capture.model][capture.key]) {
+      try { thumbs[capture.model][capture.key] = makeThumb(m.side); } catch (e) { console.warn('메모 사진 실패', e); }
+    }
     render();
   }
 
@@ -540,10 +552,7 @@
   function fitModel(m) {
     const filled = Object.keys(m.samples).filter(k => m.samples[k].length > 0);
     if (filled.length < 2) return false;
-    if (m.knn) m.knn.clearAllClasses(); else m.knn = knnClassifier.create();
-    filled.forEach(k => m.samples[k].forEach(arr => {
-      const t = tf.tensor(arr); m.knn.addExample(t, k); t.dispose();
-    }));
+    m.ready = true;
     m.trained = countOf(m);
     m.classes = filled.length;
     return true;
@@ -556,18 +565,33 @@
           : !okC ? '왼손 코드를 2개 이상 찍어 주세요' : '오른손 스트로크를 2개 이상 찍어 주세요');
       return false;
     }
-    const noNone = !MODELS.chord.samples[NONE].length || !MODELS.stroke.samples[NONE].length;
-    toast(noNone ? '학습 완료 · 손 없음도 찍으면 더 좋아요' : '학습 완료 · 사진 ' + totalSamples() + '장');
+    toast('학습 완료 · 사진 ' + totalSamples() + '장');
     return true;
   }
-  const isStale = () => Object.values(MODELS).some(m => !m.knn || m.trained !== countOf(m));
+  const isStale = () => Object.values(MODELS).some(m => !m.ready || m.trained !== countOf(m));
+
+  // 가장 가까운 사진 k장이 어느 클래스인지 투표 (k-최근접 이웃)
+  function knnPredict(m, feat, k) {
+    const all = [];
+    Object.entries(m.samples).forEach(([label, list]) => list.forEach(v => {
+      let d = 0;
+      for (let i = 0; i < FEAT_LEN; i++) { const t = v[i] - feat[i]; d += t * t; }
+      all.push([d, label]);
+    }));
+    all.sort((a, b) => a[0] - b[0]);
+    const votes = {};
+    all.slice(0, k).forEach(([, label]) => votes[label] = (votes[label] || 0) + 1);
+    let best = null, n = 0;
+    Object.entries(votes).forEach(([label, c]) => { if (c > n) { best = label; n = c; } });
+    return { label: best, confidence: n / Math.min(k, all.length) };
+  }
 
   // =====================================================
   //  모드
   // =====================================================
   function setMode(m) {
     if (m === 'play') {
-      if (!net) { toast('아직 준비 중이에요'); return; }
+      if (!handLm) { toast('아직 준비 중이에요'); return; }
       if (isStale() && !fit()) return;
     }
     stopCapture();
@@ -607,23 +631,22 @@
     render();
   }
 
-  let predicting = false;
-  async function predict() {
-    if (predicting || mode !== 'play' || video.readyState < 2) return;
-    predicting = true;
-    try {
-      for (const [name, m] of Object.entries(MODELS)) {
-        if (!m.knn) continue;
-        const feat = halfFeature(m.side);
-        const k = Math.max(1, Math.min(10, Math.floor(m.trained / m.classes)));
-        const res = await m.knn.predictClass(feat, k);
-        feat.dispose();
-        const conf = res.confidences[res.label] || 0;
-        if (res.label === m.candidate) m.streak++; else { m.candidate = res.label; m.streak = 1; }
-        // '손 없음'이면 아무것도 바꾸지 않고 직전 상태를 유지합니다.
-        if (m.streak >= STABLE_FRAMES && conf >= MIN_CONFIDENCE && res.label !== NONE) applyResult(name, res.label);
+  function predict() {
+    if (mode !== 'play' || locked || video.readyState < 2) return;
+    const list = detectHands();
+    for (const [name, m] of Object.entries(MODELS)) {
+      if (!m.ready) continue;
+      const lm = handOnSide(m.side, list);
+      // 손이 안 보이면 '손 없음' → 아무것도 바꾸지 않고 직전 상태를 유지
+      let label = NONE, conf = 1;
+      if (lm) {
+        const k = Math.max(1, Math.min(7, Math.floor(m.trained / m.classes)));
+        const res = knnPredict(m, handFeature(lm), k);
+        label = res.label; conf = res.confidence;
       }
-    } finally { predicting = false; }
+      if (label === m.candidate) m.streak++; else { m.candidate = label; m.streak = 1; }
+      if (m.streak >= STABLE_FRAMES && conf >= MIN_CONFIDENCE && label !== NONE) applyResult(name, label);
+    }
   }
 
   // =====================================================
@@ -837,7 +860,7 @@
   $('saveBtn').addEventListener('click', () => {
     if (totalSamples() === 0) { toast('저장할 사진이 없어요'); return; }
     const pack = m => Object.fromEntries(Object.entries(m.samples).map(([k, list]) => [k, list.map(a => Array.from(a, v => Math.round(v * 1e4) / 1e4))]));
-    const json = JSON.stringify({ app: 'finger-guitar', v: 1, chord: pack(MODELS.chord), stroke: pack(MODELS.stroke), thumbs });
+    const json = JSON.stringify({ app: 'finger-guitar', v: 2, chord: pack(MODELS.chord), stroke: pack(MODELS.stroke), thumbs });
     download(new Blob([json], { type: 'application/json' }), '손가락기타-모델.json');
   });
   $('loadBtn').addEventListener('click', () => $('fileInput').click());
@@ -846,12 +869,12 @@
     if (!f) return;
     try {
       const json = JSON.parse(await f.text());
-      if (json.app !== 'finger-guitar') throw new Error();
+      if (json.app !== 'finger-guitar' || json.v !== 2) throw new Error();
       ['chord', 'stroke'].forEach(name => {
         const m = MODELS[name];
         Object.keys(m.samples).forEach(k => m.samples[k] = ((json[name] || {})[k] || []).map(a => Float32Array.from(a)));
         thumbs[name] = Object.assign({}, (json.thumbs || {})[name]);
-        m.knn = null; m.trained = 0;
+        m.ready = false; m.trained = 0;
       });
       setMode('train');
       toast('불러왔어요 · 사진 ' + totalSamples() + '장');
@@ -862,8 +885,7 @@
     thumbs.chord = {}; thumbs.stroke = {};
     Object.values(MODELS).forEach(m => {
       Object.keys(m.samples).forEach(k => m.samples[k] = []);
-      if (m.knn) m.knn.clearAllClasses();
-      m.knn = null; m.trained = 0;
+      m.ready = false; m.trained = 0;
     });
     setMode('train');
   });
@@ -936,11 +958,9 @@
   function warn(msg) { const now = Date.now(); if (now - warnAt > 1500) { warnAt = now; toast(msg); } }
 
   function shapeAllowed(key) {
-    if (handFailed) return true;                         // 관절 모델을 못 불러오면 검사 없이 진행
-    if (!handLm) { warn('손 인식 준비 중이에요'); return false; }
+    if (!handLm) { warn('아직 준비 중이에요'); return false; }
     const list = detectHands();
     if (list.some(isBlocked)) { warn('이 모양은 학습할 수 없어요'); return false; }
-    if (key !== NONE && list.length === 0) { warn('손이 잘 보이게 해 주세요'); return false; }
     return true;
   }
 
@@ -1042,14 +1062,8 @@
     render();
     if (!(await startCamera())) return;
     statusEl.textContent = 'AI 불러오는 중…';
-    loadHands();
-    try {
-      net = await mobilenet.load({ version: 2, alpha: 1.0 });
-      halfFeature('left').dispose();   // 첫 실행 준비
-      statusEl.textContent = '';
-    } catch {
-      statusEl.textContent = 'AI를 불러오지 못했어요\n인터넷 연결을 확인해 주세요';
-    }
+    await loadHands();
+    statusEl.textContent = handLm ? '' : 'AI를 불러오지 못했어요\n인터넷 연결을 확인해 주세요';
   }
   init();
   </script>
