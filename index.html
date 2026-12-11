@@ -217,6 +217,23 @@
   .train .play-only { display: none; }
 
   /* ---------- 알림 ---------- */
+  /* ---------- 잠금 화면 ---------- */
+  .lock {
+    position: fixed; inset: 0; z-index: 10;
+    display: none; align-items: center; justify-content: center;
+    background: rgba(238,240,242,0.92);
+    backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
+  }
+  .locked .lock { display: flex; }
+  .lock-card { display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; }
+  .lock-card h2 { margin: 0; font-size: 28px; font-weight: 700; }
+  .lock-card p { margin: 0; font-size: 16px; color: var(--ink-2); }
+  .lock-card button {
+    appearance: none; cursor: pointer; border: 0; border-radius: 999px;
+    min-height: 52px; padding: 10px 30px; font-size: 16px; font-weight: 700;
+    background: var(--ink); color: #fff;
+  }
+  .lock-card button:disabled { opacity: .35; cursor: default; }
   .toast {
     position: fixed; left: 50%; top: 32px; translate: -50% -8px;
     padding: 10px 20px; border-radius: 999px;
@@ -278,6 +295,14 @@
       <button type="button" id="bpmDown" aria-label="느리게">−</button>
       <output id="bpmOut">90<small>BPM</small></output>
       <button type="button" id="bpmUp" aria-label="빠르게">+</button>
+    </div>
+  </div>
+
+  <div class="lock" id="lock" role="alertdialog" aria-modal="true" aria-labelledby="lockTitle">
+    <div class="lock-card">
+      <h2 id="lockTitle">카메라가 꺼졌어요</h2>
+      <p id="lockCount"></p>
+      <button type="button" id="unlockBtn" disabled>다시 켜기</button>
     </div>
   </div>
 
@@ -715,11 +740,12 @@
     recorder.onstop = () => {
       const type = recorder.mimeType || mime || 'video/webm';
       const ext = type.includes('mp4') ? 'mp4' : 'webm';
-      download(new Blob(recChunks, { type }), '손가락기타-' + stamp() + '.' + ext);
+      if (!discardRec) download(new Blob(recChunks, { type }), '손가락기타-' + stamp() + '.' + ext);
       displayStream.getTracks().forEach(t => t.stop());
       recorder = null; clearInterval(recTimer);
       $('recBtn').classList.remove('recording'); $('recLabel').textContent = '녹화';
-      toast('녹화 파일을 저장했어요');
+      if (!discardRec) toast('녹화 파일을 저장했어요');
+      discardRec = false; recChunks = [];
     };
     displayStream.getVideoTracks()[0].addEventListener('ended', () => { if (recorder && recorder.state !== 'inactive') recorder.stop(); });
     recorder.start(1000);
@@ -848,6 +874,7 @@
     if (ts - lastHandTs < 30) return lastHands;     // 너무 자주 돌리지 않기
     lastHandTs = ts;
     try { lastHands = handLm.detectForVideo(video, ts).landmarks || []; } catch { lastHands = []; }
+    watchBlocked(lastHands);
     return lastHands;
   }
 
@@ -898,8 +925,68 @@
   }
 
   function jointLoop() {
-    if (showJoints) drawHands(detectHands());
+    if (showJoints && !locked) drawHands(detectHands());
     requestAnimationFrame(jointLoop);
+  }
+
+  // =====================================================
+  //  막힌 손 모양이 보이면 카메라를 끄고 화면을 멈춤
+  // =====================================================
+  const LOCK_SECONDS = 10;     // 몇 초 뒤에 '다시 켜기'를 누를 수 있게 할지
+  const BLOCK_FRAMES = 6;      // 몇 번 연속으로 보여야 잠글지 (손 바꾸는 순간의 오인식 방지)
+  let locked = false, blockStreak = 0, camStream = null, lockTimer = null, discardRec = false;
+
+  function watchBlocked(list) {
+    if (locked) return;
+    if (list.some(isBlocked)) { if (++blockStreak >= BLOCK_FRAMES) lockApp(); }
+    else blockStreak = 0;
+  }
+
+  function lockApp() {
+    locked = true; blockStreak = 0;
+    stopCapture();
+    clearInterval(predictTimer); predictTimer = null;
+    stopScheduler();
+    if (recorder && recorder.state !== 'inactive') { discardRec = true; recorder.stop(); }   // 녹화 중이면 저장하지 않고 버림
+    if (camStream) camStream.getTracks().forEach(t => t.stop());
+    camStream = null; video.srcObject = null; bgVideo.srcObject = null;
+    $('stage').classList.remove('live');
+    lastHands = [];
+    octx.clearRect(0, 0, overlay.width, overlay.height);
+    document.body.classList.add('locked');
+    const btn = $('unlockBtn');
+    btn.disabled = true;
+    let left = LOCK_SECONDS;
+    const show = () => { $('lockCount').textContent = left > 0 ? left + '초 뒤에 다시 켤 수 있어요' : ''; };
+    show();
+    clearInterval(lockTimer);
+    lockTimer = setInterval(() => {
+      left--; show();
+      if (left <= 0) { clearInterval(lockTimer); btn.disabled = false; btn.focus(); }
+    }, 1000);
+  }
+
+  $('unlockBtn').addEventListener('click', async () => {
+    if (!(await startCamera())) return;
+    locked = false; blockStreak = 0;
+    document.body.classList.remove('locked');
+    if (mode === 'play') {
+      predictTimer = setInterval(predict, PREDICT_MS);
+      startScheduler();
+    }
+  });
+
+  async function startCamera() {
+    try {
+      camStream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: 'user' }, audio: false });
+      video.srcObject = camStream; bgVideo.srcObject = camStream;
+      await video.play(); bgVideo.play();
+      $('stage').classList.add('live');
+      return true;
+    } catch {
+      statusEl.textContent = '카메라를 쓸 수 없어요\n주소창의 카메라 권한을 허용해 주세요';
+      return false;
+    }
   }
 
 
@@ -908,16 +995,8 @@
   // =====================================================
   async function init() {
     render();
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: 'user' }, audio: false });
-      video.srcObject = stream; bgVideo.srcObject = stream;
-      await video.play(); bgVideo.play();
-      $('stage').classList.add('live');
-      statusEl.textContent = 'AI 불러오는 중…';
-    } catch {
-      statusEl.textContent = '카메라를 쓸 수 없어요\n주소창의 카메라 권한을 허용해 주세요';
-      return;
-    }
+    if (!(await startCamera())) return;
+    statusEl.textContent = 'AI 불러오는 중…';
     loadHands();
     try {
       net = await mobilenet.load({ version: 2, alpha: 1.0 });
