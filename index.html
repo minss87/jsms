@@ -452,7 +452,7 @@
           <button type="button" data-k="grp" data-d="1" aria-label="모둠 늘리기">+</button>
         </div>
       </div>
-      <button type="button" class="pill ex-send" id="exSend">보내기</button>
+      <button type="button" class="pill ex-send" id="exSend">저장하기</button>
       <div class="ex-dots" id="exList" aria-label="모둠 AI 받기"></div>
     </div>
     <div class="ex-files">
@@ -1385,7 +1385,7 @@
     $('exGrpOut').innerHTML = out(me.grp, '모둠');
     $('exClsStep').classList.toggle('unset', !me.cls);
     $('exGrpStep').classList.toggle('unset', !me.grp);
-    $('exSend').textContent = sending ? '보내는 중…' : '보내기';
+    $('exSend').textContent = sending ? '저장하는 중…' : '저장하기';
     $('exSend').disabled = sending || !(me.cls && me.grp) || totalSamples() === 0;
     const vs = me.grp ? partnerOf(me.grp) : null;
     let html = '';
@@ -1428,15 +1428,15 @@
     const n = totalSamples();
     if (!(me.cls && me.grp) || n === 0 || sending) return;
     if (owner && !isMine(owner) &&
-        !confirm('지금 화면의 AI는 ' + nameOf(owner.cls, owner.grp) + ' 것이에요.\n우리 모둠(' + nameOf(me.cls, me.grp) + ') 이름으로 보낼까요?')) return;
+        !confirm('지금 화면의 AI는 ' + nameOf(owner.cls, owner.grp) + ' 것이에요.\n우리 모둠(' + nameOf(me.cls, me.grp) + ') 이름으로 저장할까요?')) return;
     sending = true; renderEx();
     try {
       await exPost({ action: 'put', cls: me.cls, grp: me.grp, photos: n, data: packAll() });
       setOwner({ cls: me.cls, grp: me.grp });
       exItems[me.grp] = { photos: n, time: Date.now() };
-      toast('보냈어요 · 사진 ' + n + '장');
+      toast('저장했어요 · 사진 ' + n + '장');
     } catch {
-      toast('보내지 못했어요. 한 번 더 눌러 주세요');
+      toast('저장하지 못했어요. 한 번 더 눌러 주세요');
     } finally {
       sending = false; renderEx();
     }
@@ -1448,7 +1448,7 @@
     const n = totalSamples();
     const unsent = n > 0 && n !== syncedCount && isMine(owner);
     if (n > 0 && !confirm(who + ' AI를 받으면 지금 사진 ' + n + '장은 사라져요.'
-        + (unsent ? '\n우리 사진을 아직 안 보냈다면 먼저 [보내기]를 눌러 두세요.' : '')
+        + (unsent ? '\n우리 사진을 아직 저장하지 않았다면 먼저 [저장하기]를 눌러 두세요.' : '')
         + '\n받을까요?')) return;
     toast('받는 중…');
     try {
