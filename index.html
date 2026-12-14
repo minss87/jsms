@@ -347,10 +347,10 @@
   .ex-step.unset output { color: var(--ink-2); }
   .ex-send { width: 100%; }
   .ex-send:disabled { opacity: .3; cursor: default; }
-  .ex-dots { display: grid; grid-template-columns: repeat(4, 64px); gap: 14px 18px; justify-content: center; }
+  .ex-dots { display: grid; grid-template-columns: repeat(var(--cols, 4), 56px); gap: 12px 8px; justify-content: center; }
   .ex-dot {
     appearance: none; cursor: pointer;
-    width: 64px; height: 64px; border-radius: 50%;
+    width: 56px; height: 56px; border-radius: 50%;
     border: 1px solid var(--glass-line); background: rgba(255,255,255,0.7); color: var(--ink);
     box-shadow: 0 6px 18px rgba(30,40,50,0.08);
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
@@ -535,11 +535,11 @@
 
   // ----- AI 교환소 (모둠끼리 학습 데이터 주고받기) -----
   // EXCHANGE_URL: 교환소 Apps Script 웹 앱 주소(…/exec). 비워 두면 파일 저장·열기·초기화만 보입니다.
-  const EXCHANGE_URL = '';
-  const CLASS_COUNT = 10;      // 반 개수 (1반 ~ 10반)
-  const GROUP_COUNT = 8;       // 반마다 모둠 개수 (1모둠 ~ 8모둠)
-  // 상대 모둠: 1↔2, 3↔4, 5↔6 … (모둠 수가 홀수면 마지막 모둠은 바로 앞 모둠과 짝)
-  const partnerOf = g => g % 2 === 1 ? (g + 1 <= GROUP_COUNT ? g + 1 : g - 1) : g - 1;
+  const EXCHANGE_URL = 'https://script.google.com/macros/s/AKfycbwnoY3g1AtQaDNizpdsLxozPhHBs1P49oFtpvSujNF4dgT5hWdezY4vJpKTpxbYLCjiUA/exec';
+  const CLASS_COUNT = 6;       // 반 개수 (1반 ~ 6반)
+  const GROUP_COUNT = 5;       // 반마다 최대 모둠 개수 (1모둠 ~ 5모둠)
+  // 상대 모둠: 데이터를 보낸 모둠끼리 번호 순서로 한 바퀴 (1→2→3→4→1 …)
+  //  모둠 수가 4개든 5개든 모두 한 모둠씩 속이고, 한 모둠에게 속습니다.
 
   // =====================================================
   //  상태
@@ -1347,6 +1347,12 @@
   let exPoll = null;
   const nameOf = (c, g) => c + '반 ' + g + '모둠';
   const isMine = o => !o || (o.cls === me.cls && o.grp === me.grp);
+  function partnerOf(g) {
+    const have = Object.keys(exItems).map(Number).filter(x => x >= 1 && x <= GROUP_COUNT);
+    if (!have.includes(g)) have.push(g);
+    have.sort((a, b) => a - b);
+    return have.length < 2 ? null : have[(have.indexOf(g) + 1) % have.length];
+  }
 
   function setOwner(o) { owner = o; syncedCount = o ? totalSamples() : -1; renderOwner(); }
   function renderOwner() {
@@ -1390,6 +1396,7 @@
         + '<b>' + g + '</b><span>' + (it ? it.photos : '') + '</span></button>';
     }
     $('exList').innerHTML = html;
+    $('exList').style.setProperty('--cols', GROUP_COUNT <= 5 ? GROUP_COUNT : 4);
   }
   function stepMe(k, d) {
     const max = k === 'cls' ? CLASS_COUNT : GROUP_COUNT;
